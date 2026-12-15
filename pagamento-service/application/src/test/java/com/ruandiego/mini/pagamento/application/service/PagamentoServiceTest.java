@@ -255,6 +255,32 @@ class PagamentoServiceTest {
     }
 
     @Test
+    void webhookDeCanceladoDepoisQueOPixExpirouAquiNaoFazNada() {
+        Pagamento pix = service.iniciar(pix());
+        relogio.avancarSegundos(30 * 60);
+        service.expirarVencidos();
+
+        assertThat(service.processar(pix.transacaoId(), Evento.RECUSADO)).isEqualTo(Resultado.JA_PROCESSADO);
+
+        assertThat(pagamentos.buscarPorId(pix.id()).orElseThrow().status()).isEqualTo(StatusPagamento.EXPIRADO);
+        assertThat(outbox.tiposGravados()).containsExactly("pagamento.recusado");
+    }
+
+    @Test
+    void pixAprovadoDepoisDeExpirarDevolveODinheiroUmaVezSo() {
+        Pagamento pix = service.iniciar(pix());
+        relogio.avancarSegundos(30 * 60);
+        service.expirarVencidos();
+
+        assertThat(service.processar(pix.transacaoId(), Evento.APROVADO)).isEqualTo(Resultado.PROCESSADO);
+        assertThat(service.processar(pix.transacaoId(), Evento.APROVADO)).isEqualTo(Resultado.JA_PROCESSADO);
+
+        assertThat(pagamentos.buscarPorId(pix.id()).orElseThrow().status()).isEqualTo(StatusPagamento.ESTORNADO);
+        assertThat(gateway.estornos()).containsExactly(pix.transacaoId());
+        assertThat(outbox.tiposGravados()).containsExactly("pagamento.recusado", "pagamento.estornado");
+    }
+
+    @Test
     void webhookQueContrariaOFluxoEhRecusado() {
         Pagamento aprovado = service.iniciar(cartao(CARTAO_QUALQUER));
 

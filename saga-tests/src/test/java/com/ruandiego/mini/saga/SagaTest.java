@@ -50,7 +50,8 @@ import static org.awaitility.Awaitility.await;
  * pelas APIs e pelos bancos.
  *
  * Os quatro cenários da issue: compra aprovada, pagamento recusado, estoque indisponível e expiração do pedido.
- * Mais um: cancelar um pedido já pago estorna o pagamento.
+ * Mais dois sobre dinheiro: cancelar um pedido já pago estorna o pagamento, e um Pix aprovado depois que o pedido
+ * foi cancelado é devolvido.
  *
  * Os serviços rodam com os agendadores reais (relay da outbox a cada 200 ms, job de expiração a cada 500 ms).
  * Para a expiração, o teste recua a data de criação do pedido em 31 minutos direto no banco, no lugar de esperar.
@@ -60,6 +61,9 @@ class SagaTest {
     private static final String CARTAO_APROVADO = "4111111111111112"; // gateway fake: último dígito par aprova
     private static final String CARTAO_RECUSADO = "4111111111111113"; // e ímpar recusa
     private static final Duration ESPERA = Duration.ofSeconds(45);
+    /** Folgado de propósito: três JVMs sobem juntas, e no CI (ou com a máquina carregada) 180 s já não bastaram. */
+    private static final Duration PRAZO_PARA_SUBIR = Duration.ofSeconds(300);
+    private static final String SEGREDO_DO_WEBHOOK = "segredo-da-saga";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
@@ -113,7 +117,9 @@ class SagaTest {
                 "PEDIDO_OUTBOX_INTERVALO", "200",
                 "PEDIDO_EXPIRACAO_INTERVALO", "500"));
         iniciar("estoque", comum, Map.of("ESTOQUE_OUTBOX_INTERVALO", "200"));
-        iniciar("pagamento", comum, Map.of("PAGAMENTO_OUTBOX_INTERVALO", "200"));
+        iniciar("pagamento", comum, Map.of(
+                "PAGAMENTO_OUTBOX_INTERVALO", "200",
+                "WEBHOOK_SEGREDO", SEGREDO_DO_WEBHOOK));
         for (String servico : PORTAS.keySet()) {
             aguardarSaude(servico);
         }
@@ -174,7 +180,7 @@ class SagaTest {
 
     private static void aguardarSaude(String servico) {
         Process processo = PROCESSOS.get(new ArrayList<>(PORTAS.keySet()).indexOf(servico));
-        Instant limite = Instant.now().plus(Duration.ofSeconds(180));
+        Instant limite = Instant.now().plus(PRAZO_PARA_SUBIR);
         while (Instant.now().isBefore(limite)) {
             if (!processo.isAlive()) {
                 throw new IllegalStateException(servico + " encerrou ao subir. Log:\n" + fimDoLog(servico));
@@ -188,7 +194,7 @@ class SagaTest {
             }
             dormir(1_000);
         }
-        throw new IllegalStateException(servico + " não ficou saudável em 180 s. Log:\n" + fimDoLog(servico));
+        throw new IllegalStateException(servico + " não ficou saudável em " + PRAZO_PARA_SUBIR.toSeconds() + " s. Log:\n" + fimDoLog(servico));
     }
 
     private static String fimDoLog(String servico) {
@@ -286,7 +292,38 @@ class SagaTest {
         aguardarStatusDoPedido("ana", pedido, "CANCELADO");
     }
 
+    @Test
+    void pixAprovadoDepoisDoCancelamento_devolveODinheiroEOPedidoContinuaCancelado() throws Exception {
+        UUID produto = UUID.randomUUID();
+        definirEstoque(produto, 5);
+        Pedido pedido = criarPedido("ana", produto, 1);
+        aguardarSaldo(produto, 4, 1);
+        HttpResponse<String> pix = requisitar("POST", "pagamento", "/pagamentos", token("ana", List.of("cliente")),
+                "{\"pedidoId\":\"%s\",\"valor\":%s,\"metodo\":\"PIX\"}".formatted(pedido.id(), pedido.total().toPlainString()));
+        assertThat(pix.statusCode()).as("criar pix: %s", pix.body()).isEqualTo(201);
+        String transacao = JSON.readTree(pix.body()).get("transacaoId").asText();
+
+        requisitar("POST", "pedido", "/pedidos/" + pedido.id() + "/cancelar", token("ana", List.of("cliente")), null);
+        aguardarStatusDoPedido("ana", pedido, "CANCELADO");
+        assertThat(avisarPixAprovado(transacao).statusCode()).isEqualTo(200);
+
+        // pagamento.aprovado → o pedido responde pedido.pagamento-nao-aceito → pagamento.estornado
+        await().atMost(ESPERA).untilAsserted(() -> assertThat(dbPagamento.queryForObject(
+                "SELECT status FROM pagamento WHERE pedido_id = ?", String.class, pedido.id())).isEqualTo("ESTORNADO"));
+        aguardarStatusDoPedido("ana", pedido, "CANCELADO");
+        aguardarSaldo(produto, 5, 0);
+    }
+
     // ---------------------------------------------------------------- operações
+
+    private static HttpResponse<String> avisarPixAprovado(String transacao) throws Exception {
+        return HTTP.send(HttpRequest.newBuilder(URI.create("http://localhost:" + PORTAS.get("pagamento") + "/webhooks/gateway"))
+                .timeout(Duration.ofSeconds(15))
+                .header("Content-Type", "application/json")
+                .header("X-Webhook-Segredo", SEGREDO_DO_WEBHOOK)
+                .POST(HttpRequest.BodyPublishers.ofString("{\"transacaoId\":\"%s\",\"evento\":\"APROVADO\"}".formatted(transacao)))
+                .build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
 
     private record Pedido(String id, BigDecimal total) {
     }

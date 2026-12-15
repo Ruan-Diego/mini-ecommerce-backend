@@ -9,6 +9,7 @@ import com.ruandiego.mini.pagamento.application.memoria.OutboxEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.PagamentoRepositoryEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.PedidosCanceladosEmMemoria;
 import com.ruandiego.mini.pagamento.application.port.in.IniciarPagamentoUseCase.Comando;
+import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDePedidoUseCase.PagamentoNaoAceito;
 import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDePedidoUseCase.PedidoCancelado;
 import com.ruandiego.mini.pagamento.application.port.out.Outbox;
 import com.ruandiego.mini.pagamento.domain.model.ClienteId;
@@ -114,6 +115,20 @@ class PedidoEventosServiceTest {
         service.cancelado(cancelado());
 
         assertThat(cancelados.estaCancelado(pedido)).isTrue();
+    }
+
+    @Test
+    void aprovacaoQueOPedidoCanceladoNaoAceitouEhDevolvidaUmaVezSo() {
+        gateway.aprovarCartoes(true);
+        pagarComCartao(CARTAO_APROVADO);
+        PagamentoNaoAceito evento = new PagamentoNaoAceito(UUID.randomUUID(), pedido);
+
+        service.pagamentoNaoAceito(evento);
+        service.pagamentoNaoAceito(evento);
+
+        assertThat(status()).isEqualTo(StatusPagamento.ESTORNADO);
+        assertThat(gateway.estornos()).hasSize(1);
+        assertThat(tipos()).containsExactly("pagamento.aprovado", "pagamento.estornado");
     }
 
     @Test

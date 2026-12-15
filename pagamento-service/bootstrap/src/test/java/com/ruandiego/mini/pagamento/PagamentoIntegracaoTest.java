@@ -40,6 +40,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -97,6 +98,7 @@ class PagamentoIntegracaoTest {
         publicador.falharDepoisDeGravar = false;
         publicador.espiarPorOutraConexao = false;
         publicador.publicadasPorOutraConexao = null;
+        publicador.noMeioDaTransacao.set(null);
     }
 
     private static MockHttpServletRequestBuilder como(String cliente, MockHttpServletRequestBuilder req) {
@@ -274,16 +276,66 @@ class PagamentoIntegracaoTest {
         assertThat(eventosNaOutbox("pagamento.recusado")).isEqualTo(1);
     }
 
+    /**
+     * O job leu o Pix como pendente e vencido; antes de ele gravar, o webhook aprova e confirma. Sem a trava
+     * otimista o job sobrescreveria APROVADO com EXPIRADO, e o pedido pago seria cancelado sem estorno.
+     */
+    @Test
+    void webhookQueAprovaNoMeioDaExpiracaoNaoEhSobrescrito() throws Exception {
+        String transacao = criarPix();
+        jdbc.update("UPDATE pagamento SET pix_expira_em = ?", Timestamp.from(Instant.now().minusSeconds(60)));
+        publicador.noMeioDaTransacao.set(() -> mvc.perform(webhook(transacao, "APROVADO")).andExpect(status().isOk()));
+
+        assertThatThrownBy(() -> expirar.expirarVencidos())
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+
+        assertThat(jdbc.queryForObject("SELECT status FROM pagamento", String.class)).isEqualTo("APROVADO");
+        assertThat(eventosNaOutbox("pagamento.aprovado")).isEqualTo(1);
+        assertThat(eventosNaOutbox("pagamento.recusado")).isZero();
+        assertThat(expirar.expirarVencidos()).isZero();
+    }
+
+    @Test
+    void pixAprovadoDepoisDeExpirarEhDevolvidoEOCancelamentoTardioNaoEhErro() throws Exception {
+        String transacao = criarPix();
+        jdbc.update("UPDATE pagamento SET pix_expira_em = ?", Timestamp.from(Instant.now().minusSeconds(60)));
+        expirar.expirarVencidos();
+
+        mvc.perform(webhook(transacao, "RECUSADO")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("JA_PROCESSADO"));
+        assertThat(jdbc.queryForObject("SELECT status FROM pagamento", String.class)).isEqualTo("EXPIRADO");
+
+        mvc.perform(webhook(transacao, "APROVADO")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("PROCESSADO"));
+        assertThat(jdbc.queryForObject("SELECT status FROM pagamento", String.class)).isEqualTo("ESTORNADO");
+        assertThat(eventosNaOutbox("pagamento.estornado")).isEqualTo(1);
+    }
+
     // ---- compensação da saga: pedido cancelado estorna o pagamento aprovado ----
 
     private void enviarPedidoCancelado(String messageId) {
+        enviar("pedido.cancelado", messageId);
+    }
+
+    private void enviar(String chave, String messageId) {
         String corpo = "{\"pedidoId\":\"%s\",\"clienteId\":\"ana\",\"de\":\"PAGO\",\"para\":\"CANCELADO\",\"ocorridoEm\":\"2026-11-20T12:00:00Z\"}"
                 .formatted(pedidoId);
-        rabbit.send("mini.events", "pedido.cancelado", org.springframework.amqp.core.MessageBuilder
+        rabbit.send("mini.events", chave, org.springframework.amqp.core.MessageBuilder
                 .withBody(corpo.getBytes(StandardCharsets.UTF_8))
                 .setContentType(org.springframework.amqp.core.MessageProperties.CONTENT_TYPE_JSON)
                 .setMessageId(messageId)
                 .build());
+    }
+
+    @Test
+    void pagamentoQueOPedidoNaoAceitouEhEstornado() throws Exception {
+        iniciar(cartao(CARTAO_APROVADO));
+
+        enviar("pedido.pagamento-nao-aceito", UUID.randomUUID().toString());
+
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(15)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("SELECT status FROM pagamento", String.class)).isEqualTo("ESTORNADO"));
+        assertThat(rabbit.receive("pagamento.pedido.dlq")).isNull();
     }
 
     @Test
@@ -400,7 +452,8 @@ class PagamentoIntegracaoTest {
 
         /**
          * Decora a outbox real para os cenários de teste: depois de gravar o evento (ainda dentro da
-         * transação do use case) ele pode falhar, ou rodar o relay a partir de OUTRA thread (outra conexão).
+         * transação do use case) ele pode falhar, ou rodar o relay ou outra ação a partir de OUTRA thread
+         * (outra conexão, outra transação).
          */
         @Bean
         @Primary
@@ -414,6 +467,8 @@ class PagamentoIntegracaoTest {
             volatile boolean falharDepoisDeGravar;
             volatile boolean espiarPorOutraConexao;
             volatile Integer publicadasPorOutraConexao;
+            /** Roda uma vez só, para a própria ação poder publicar eventos sem se chamar de novo. */
+            final AtomicReference<org.junit.jupiter.api.function.Executable> noMeioDaTransacao = new AtomicReference<>();
 
             PublicadorDeTeste(PublicadorEventos real, ObjectProvider<RelayDoOutbox> relay) {
                 this.real = real;
@@ -432,6 +487,16 @@ class PagamentoIntegracaoTest {
                     } finally {
                         outraThread.shutdown();
                     }
+                }
+                var acao = noMeioDaTransacao.getAndSet(null);
+                if (acao != null) {
+                    java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        try {
+                            acao.execute();
+                        } catch (Throwable e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }).join();
                 }
                 if (falharDepoisDeGravar) {
                     throw new IllegalStateException("falha depois de gravar");

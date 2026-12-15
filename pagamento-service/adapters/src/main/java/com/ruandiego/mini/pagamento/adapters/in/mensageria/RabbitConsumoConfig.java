@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Topologia do pagamento como consumidor: a fila própria `pagamento.pedido`, ligada à exchange `mini.events`
- * pela chave `pedido.cancelado`, e a fila morta (DLQ) dela. Como nas outras filas do projeto, esgotadas as 3
+ * pelas chaves `pedido.cancelado` e `pedido.pagamento-nao-aceito`, e a fila morta (DLQ) dela. Como nas outras filas do projeto, esgotadas as 3
  * tentativas (retry do application.yml) a mensagem vai para `pagamento.pedido.dlq` pela exchange `mini.events.dlx`.
  */
 @Configuration(proxyBeanMethods = false)
@@ -45,6 +45,11 @@ class RabbitConsumoConfig {
     @Bean
     Binding ligacaoPedidoCancelado() {
         return new Binding(FILA_PEDIDO, Binding.DestinationType.QUEUE, EXCHANGE_EVENTOS, "pedido.cancelado", null);
+    }
+
+    @Bean
+    Binding ligacaoPagamentoNaoAceito() {
+        return new Binding(FILA_PEDIDO, Binding.DestinationType.QUEUE, EXCHANGE_EVENTOS, "pedido.pagamento-nao-aceito", null);
     }
 
     @Bean

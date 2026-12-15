@@ -92,4 +92,4 @@ management:
 mini:
   eventos:
     # Tipos de evento que este serviço publica: os contadores mini_eventos_publicados_total nascem com 0.
-    tipos: pedido.criado,pedido.pago,pedido.em-separacao,pedido.enviado,pedido.entregue,pedido.cancelado
+    tipos: pedido.criado,pedido.pago,pedido.em-separacao,pedido.enviado,pedido.entregue,pedido.cancelado,pedido.pagamento-nao-aceito

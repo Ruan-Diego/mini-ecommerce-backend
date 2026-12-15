@@ -7,6 +7,7 @@ import com.ruandiego.mini.pagamento.domain.TransicaoDeStatusInvalida;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.time.Instant;
@@ -125,6 +126,26 @@ class PagamentoTest {
         assertThat(pagamento.eventosPendentes()).extracting(DomainEvent::tipo).containsExactly("pagamento.estornado");
     }
 
+    @ParameterizedTest
+    @EnumSource(value = StatusPagamento.class, names = {"RECUSADO", "EXPIRADO"})
+    void aprovacaoTardiaDevolveODinheiroSemOPagamentoVoltarAValer(StatusPagamento encerrado) {
+        Pagamento pagamento = noStatus(encerrado);
+
+        pagamento.devolverAprovacaoTardia(T1);
+
+        assertThat(pagamento.status()).isEqualTo(StatusPagamento.ESTORNADO);
+        assertThat(pagamento.eventosPendentes()).extracting(DomainEvent::tipo).containsExactly("pagamento.estornado");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = StatusPagamento.class, names = {"PENDENTE", "APROVADO", "ESTORNADO"})
+    void soPagamentoEncerradoSemCobrancaTemAprovacaoTardia(StatusPagamento status) {
+        Pagamento pagamento = noStatus(status);
+
+        assertThatThrownBy(() -> pagamento.devolverAprovacaoTardia(T1)).isInstanceOf(TransicaoDeStatusInvalida.class);
+        assertThat(pagamento.status()).isEqualTo(status);
+    }
+
     // ---- expiração do Pix ----
 
     @Test
@@ -224,7 +245,10 @@ class PagamentoTest {
     void oEnumConcordaComOFluxoEscritoNoTeste() {
         for (StatusPagamento de : StatusPagamento.values()) {
             for (StatusPagamento para : StatusPagamento.values()) {
-                boolean esperado = para != StatusPagamento.PENDENTE && esperadoPermitido(de, para);
+                // ESTORNADO a partir de RECUSADO/EXPIRADO existe no enum, mas só por devolverAprovacaoTardia.
+                boolean aprovacaoTardia = para == StatusPagamento.ESTORNADO
+                        && (de == StatusPagamento.RECUSADO || de == StatusPagamento.EXPIRADO);
+                boolean esperado = para != StatusPagamento.PENDENTE && (esperadoPermitido(de, para) || aprovacaoTardia);
                 assertThat(de.podeIrPara(para)).as(de + " → " + para).isEqualTo(esperado);
             }
         }

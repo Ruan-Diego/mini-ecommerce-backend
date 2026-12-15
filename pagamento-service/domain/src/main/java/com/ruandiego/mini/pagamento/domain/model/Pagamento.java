@@ -125,7 +125,27 @@ public class Pagamento extends AggregateRoot {
                 transacaoId, motivoRecusa, agora));
     }
 
+    /** Devolve um pagamento aprovado. Recusado ou expirado não tem o que devolver: ver {@link #devolverAprovacaoTardia}. */
     public void estornar(Instant agora) {
+        if (status.encerradoSemCobranca()) {
+            throw new TransicaoDeStatusInvalida(status, StatusPagamento.ESTORNADO);
+        }
+        registrarEstorno(agora);
+    }
+
+    /**
+     * O gateway confirmou o dinheiro depois que este pagamento já tinha sido encerrado (o caso típico é o Pix pago
+     * no último segundo, com o job de expiração chegando antes do webhook). O pedido já foi cancelado por causa do
+     * encerramento, então o pagamento não volta a valer: o valor é devolvido.
+     */
+    public void devolverAprovacaoTardia(Instant agora) {
+        if (!status.encerradoSemCobranca()) {
+            throw new TransicaoDeStatusInvalida(status, StatusPagamento.ESTORNADO);
+        }
+        registrarEstorno(agora);
+    }
+
+    private void registrarEstorno(Instant agora) {
         transicionar(StatusPagamento.ESTORNADO, agora);
         registrar(new PagamentoEstornado(id.toString(), pedidoId.toString(), clienteId.toString(), valor.valor(),
                 transacaoId, agora));
