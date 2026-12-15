@@ -1,5 +1,6 @@
 package com.ruandiego.mini.pagamento.adapters.in.web;
 
+import com.ruandiego.mini.pagamento.application.memoria.ChavesDeIdempotenciaEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.EventosDoGatewayProcessadosEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.GatewayPagamentoEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.OutboxEmMemoria;
@@ -48,9 +49,16 @@ class PagamentoEmMemoria {
     }
 
     @Bean
-    PagamentoService pagamentoService(PagamentoRepositoryEmMemoria pagamentos, GatewayPagamentoEmMemoria gateway,
+    ChavesDeIdempotenciaEmMemoria chaves() {
+        return new ChavesDeIdempotenciaEmMemoria();
+    }
+
+    @Bean
+    PagamentoService pagamentoService(PagamentoRepositoryEmMemoria pagamentos, ChavesDeIdempotenciaEmMemoria chaves,
+                                      GatewayPagamentoEmMemoria gateway,
                                       EventosDoGatewayProcessadosEmMemoria processados,
                                       PedidosCanceladosEmMemoria cancelados, OutboxEmMemoria outbox) {
-        return new PagamentoService(pagamentos, gateway, processados, cancelados, outbox, Clock.fixed(AGORA, ZoneOffset.UTC));
+        return new PagamentoService(pagamentos, gateway, processados, cancelados, chaves, outbox,
+                Clock.fixed(AGORA, ZoneOffset.UTC));
     }
 }

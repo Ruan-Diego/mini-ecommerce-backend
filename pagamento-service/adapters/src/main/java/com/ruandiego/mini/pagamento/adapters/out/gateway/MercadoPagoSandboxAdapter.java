@@ -20,7 +20,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Adapter do port GatewayPagamento para o sandbox do Mercado Pago. Só existe com `pagamento.gateway=mercadopago`;
@@ -68,14 +67,14 @@ public class MercadoPagoSandboxAdapter implements GatewayPagamento {
     }
 
     @Override
-    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas) {
+    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas, String chave) {
         try {
             int ultimoDigito = numeroCartao.charAt(numeroCartao.length() - 1) - '0';
             String titular = ultimoDigito % 2 == 0 ? "APRO" : "OTHE";
             String token = gerarToken(numeroCartao, titular);
 
             PagamentoMp resposta = http.post().uri("/v1/payments")
-                    .header("X-Idempotency-Key", UUID.randomUUID().toString())
+                    .header("X-Idempotency-Key", chave)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of(
                             "transaction_amount", valor.valor(),
@@ -97,7 +96,7 @@ public class MercadoPagoSandboxAdapter implements GatewayPagamento {
     }
 
     @Override
-    public CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm) {
+    public CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm, String chave) {
         try {
             Map<String, Object> corpo = new java.util.HashMap<>();
             corpo.put("transaction_amount", valor.valor());
@@ -108,7 +107,7 @@ public class MercadoPagoSandboxAdapter implements GatewayPagamento {
                 corpo.put("notification_url", urlNotificacao);
             }
             PagamentoMp resposta = http.post().uri("/v1/payments")
-                    .header("X-Idempotency-Key", UUID.randomUUID().toString())
+                    .header("X-Idempotency-Key", chave)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(corpo)
                     .retrieve().body(PagamentoMp.class);
@@ -128,7 +127,8 @@ public class MercadoPagoSandboxAdapter implements GatewayPagamento {
     public void estornar(String transacaoId) {
         try {
             http.post().uri("/v1/payments/{id}/refunds", transacaoId)
-                    .header("X-Idempotency-Key", UUID.randomUUID().toString())
+                    // Estorna-se o valor todo, uma vez: repetir o pedido de estorno não devolve o dinheiro de novo.
+                    .header("X-Idempotency-Key", "estorno-" + transacaoId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of())
                     .retrieve().toBodilessEntity();

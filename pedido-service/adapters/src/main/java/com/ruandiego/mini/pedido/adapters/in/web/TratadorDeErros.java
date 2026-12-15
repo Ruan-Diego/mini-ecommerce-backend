@@ -4,7 +4,7 @@ import com.ruandiego.mini.pedido.application.ConflitoException;
 import com.ruandiego.mini.pedido.application.NaoEncontradoException;
 import com.ruandiego.mini.pedido.application.ServicoIndisponivelException;
 import com.ruandiego.mini.pedido.domain.RegraDeNegocioException;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,9 +34,9 @@ class TratadorDeErros extends ResponseEntityExceptionHandler {
         return problema(HttpStatus.CONFLICT, "Conflito", e.getMessage());
     }
 
-    /** Outra transação mudou o mesmo pedido primeiro (@Version). Não é 5xx: basta tentar de novo. */
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ProblemDetail alteracaoSimultanea(OptimisticLockingFailureException e) {
+    /** Outra transação mudou o mesmo pedido primeiro (@Version), ou as duas se travaram (deadlock). Não é 5xx: basta tentar de novo. */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    ProblemDetail alteracaoSimultanea(ConcurrencyFailureException e) {
         return problema(HttpStatus.CONFLICT, "Conflito", "o pedido foi alterado ao mesmo tempo; tente de novo");
     }
 

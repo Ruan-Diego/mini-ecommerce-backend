@@ -119,6 +119,7 @@ class PedidoIntegracaoTest {
     @BeforeEach
     void limpar() {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM chave_idempotencia");
         jdbc.update("DELETE FROM item_pedido");
         jdbc.update("DELETE FROM pedido");
         rabbitAdmin.purgeQueue(FILA_DE_TESTE, false);
@@ -154,6 +155,51 @@ class PedidoIntegracaoTest {
 
     private int contar(String tabela) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + tabela, Integer.class);
+    }
+
+    // ---- Idempotency-Key ----
+
+    @Test
+    void oitoRequisicoesIguaisAoMesmoTempoCriamUmPedidoSoETodasRecebemOMesmo() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<String>> respostas = new java.util.ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                respostas.add(pool.submit(() -> mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-1")
+                                .contentType(MediaType.APPLICATION_JSON).content(corpo("padrao")))
+                        .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location")));
+            }
+            java.util.Set<String> enderecos = new java.util.HashSet<>();
+            for (var resposta : respostas) {
+                enderecos.add(resposta.get());
+            }
+
+            assertThat(enderecos).hasSize(1);
+            assertThat(contar("pedido")).isEqualTo(1);
+            assertThat(contar("outbox")).isEqualTo(1);
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @Test
+    void requisicaoQueFalhaLiberaAChaveParaATentativaCorrigida() throws Exception {
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-2")
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("frete-que-nao-existe")))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(contar("chave_idempotencia")).isZero();
+
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-2")
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("padrao")))
+                .andExpect(status().isCreated());
+        // A mesma chave com outra compra não devolve o pedido errado em silêncio.
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-2")
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("expresso")))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "x".repeat(101))
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("padrao")))
+                .andExpect(status().isBadRequest());
+        assertThat(contar("pedido")).isEqualTo(1);
     }
 
     // ---- ponta a ponta ----

@@ -18,6 +18,7 @@ public class GatewayPagamentoEmMemoria implements GatewayPagamento {
     private final AtomicInteger sequencia = new AtomicInteger();
     private final List<String> cartoesCobrados = new ArrayList<>();
     private final List<Integer> parcelasCobradas = new ArrayList<>();
+    private final List<String> chaves = new ArrayList<>();
     private final List<String> estornos = new ArrayList<>();
     private boolean aprovarCartoes = true;
     private boolean foraDoAr;
@@ -38,12 +39,18 @@ public class GatewayPagamentoEmMemoria implements GatewayPagamento {
         return parcelasCobradas;
     }
 
+    /** As chaves de idempotência recebidas, uma por chamada (cartão ou Pix). */
+    public List<String> chaves() {
+        return chaves;
+    }
+
     public List<String> estornos() {
         return estornos;
     }
 
     @Override
-    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas) {
+    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas, String chave) {
+        chaves.add(chave);
         verificarDisponibilidade();
         cartoesCobrados.add(numeroCartao);
         parcelasCobradas.add(parcelas);
@@ -54,7 +61,8 @@ public class GatewayPagamentoEmMemoria implements GatewayPagamento {
     }
 
     @Override
-    public CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm) {
+    public CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm, String chave) {
+        chaves.add(chave);
         verificarDisponibilidade();
         String transacao = "tx-" + sequencia.incrementAndGet();
         return new CobrancaPix(transacao, "PIX-" + transacao);

@@ -11,14 +11,15 @@ public interface IniciarPagamentoUseCase {
 
     /**
      * `numeroCartao` só vale para CARTAO: vai para o gateway e não é guardado nem registrado em lugar nenhum (só os
-     * 4 últimos dígitos ficam). `parcelas` também: no Pix é sempre 1.
+     * 4 últimos dígitos ficam). `parcelas` também: no Pix é sempre 1. `chaveIdempotencia` (opcional) identifica a
+     * tentativa: repetir com a mesma chave devolve o pagamento já feito, em vez de cobrar de novo.
      */
     record Comando(ClienteId cliente, PedidoId pedido, Dinheiro valor, MetodoPagamento metodo, String numeroCartao,
-                   int parcelas) {
+                   int parcelas, String chaveIdempotencia) {
 
-        /** À vista. */
+        /** À vista e sem chave de idempotência. */
         public Comando(ClienteId cliente, PedidoId pedido, Dinheiro valor, MetodoPagamento metodo, String numeroCartao) {
-            this(cliente, pedido, valor, metodo, numeroCartao, 1);
+            this(cliente, pedido, valor, metodo, numeroCartao, 1, null);
         }
     }
 

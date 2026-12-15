@@ -23,6 +23,7 @@ class MySqlDeTeste {
     /** Apaga pagamentos, eventos processados e outbox. O schema fica. */
     static void limpar(JdbcTemplate jdbc) {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM chave_idempotencia");
         jdbc.update("DELETE FROM evento_gateway_processado");
         jdbc.update("DELETE FROM mensagens_processadas");
         jdbc.update("DELETE FROM pedido_cancelado");

@@ -61,15 +61,15 @@ public class Pagamento extends AggregateRoot {
     }
 
     /** Pagamento no cartão, pendente até o gateway responder. */
-    public static Pagamento cartao(PedidoId pedidoId, ClienteId clienteId, Dinheiro valor, CartaoUsado cartao,
-                                   Instant agora) {
-        return new Pagamento(PagamentoId.novo(), pedidoId, clienteId, MetodoPagamento.CARTAO, valor, cartao,
+    public static Pagamento cartao(PagamentoId id, PedidoId pedidoId, ClienteId clienteId, Dinheiro valor,
+                                   CartaoUsado cartao, Instant agora) {
+        return new Pagamento(id, pedidoId, clienteId, MetodoPagamento.CARTAO, valor, cartao,
                 StatusPagamento.PENDENTE, null, null, null, null, agora, agora);
     }
 
     /** Pagamento por Pix, pendente por até 30 minutos. */
-    public static Pagamento pix(PedidoId pedidoId, ClienteId clienteId, Dinheiro valor, Instant agora) {
-        return new Pagamento(PagamentoId.novo(), pedidoId, clienteId, MetodoPagamento.PIX, valor, null,
+    public static Pagamento pix(PagamentoId id, PedidoId pedidoId, ClienteId clienteId, Dinheiro valor, Instant agora) {
+        return new Pagamento(id, pedidoId, clienteId, MetodoPagamento.PIX, valor, null,
                 StatusPagamento.PENDENTE, null, null, agora.plus(VALIDADE_DO_PIX), null, agora, agora);
     }
 

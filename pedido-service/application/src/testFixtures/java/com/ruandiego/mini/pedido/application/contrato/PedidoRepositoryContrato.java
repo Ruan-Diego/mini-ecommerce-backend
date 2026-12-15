@@ -65,7 +65,7 @@ public abstract class PedidoRepositoryContrato {
 
     @Test
     void guardaOCupomEODesconto() {
-        Pedido original = Pedido.criar(NUMERO.incrementAndGet(), new ClienteId("cliente-1"),
+        Pedido original = Pedido.criar(PedidoId.novo(), NUMERO.incrementAndGet(), new ClienteId("cliente-1"),
                 List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Peça A", Dinheiro.de("100.00"), 2)),
                 new EnderecoEntrega("Ana Souza", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
                 new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), new Desconto("BEMVINDO", Dinheiro.de("20.00")), T0);

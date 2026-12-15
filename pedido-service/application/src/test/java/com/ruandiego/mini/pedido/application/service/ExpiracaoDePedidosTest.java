@@ -3,6 +3,7 @@ package com.ruandiego.mini.pedido.application.service;
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.application.memoria.CalculadoraFreteEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CatalogoConsultaEmMemoria;
+import com.ruandiego.mini.pedido.application.memoria.ChavesDeIdempotenciaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.NumeradorDePedidosEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
@@ -60,7 +61,8 @@ class ExpiracaoDePedidosTest {
     private final PedidoRepositoryEmMemoria pedidos = new PedidoRepositoryEmMemoria();
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
     private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(),
-            new CatalogoConsultaEmMemoria(), new CupomConsultaEmMemoria(), new NumeradorDePedidosEmMemoria(), outbox, relogio);
+            new CatalogoConsultaEmMemoria(), new CupomConsultaEmMemoria(), new NumeradorDePedidosEmMemoria(),
+            new ChavesDeIdempotenciaEmMemoria(), outbox, relogio);
 
     private Pedido pedidoCriadoEm(Instant criadoEm) {
         Pedido pedido = Pedido.criar(10_001, new ClienteId("ana"),

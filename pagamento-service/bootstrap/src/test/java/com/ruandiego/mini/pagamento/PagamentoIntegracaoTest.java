@@ -88,6 +88,7 @@ class PagamentoIntegracaoTest {
     @BeforeEach
     void limpar() {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM chave_idempotencia");
         jdbc.update("DELETE FROM evento_gateway_processado");
         jdbc.update("DELETE FROM mensagens_processadas");
         jdbc.update("DELETE FROM pedido_cancelado");
@@ -138,6 +139,31 @@ class PagamentoIntegracaoTest {
 
     private int eventosNaOutbox(String tipo) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE tipo = ?", Integer.class, tipo);
+    }
+
+    // ---- Idempotency-Key ----
+
+    @Test
+    void oitoCliquesEmPagarComAMesmaChaveCobramUmaVezETodosRecebemOMesmoPagamento() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<String>> respostas = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                respostas.add(pool.submit(() -> mvc.perform(como("ana", post("/pagamentos")).header("Idempotency-Key", "k-1")
+                                .contentType(MediaType.APPLICATION_JSON).content(cartao(CARTAO_APROVADO)))
+                        .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location")));
+            }
+            java.util.Set<String> enderecos = new java.util.HashSet<>();
+            for (Future<String> resposta : respostas) {
+                enderecos.add(resposta.get());
+            }
+
+            assertThat(enderecos).hasSize(1);
+            assertThat(contar("pagamento")).isEqualTo(1);
+            assertThat(eventosNaOutbox("pagamento.aprovado")).isEqualTo(1);
+        } finally {
+            pool.shutdown();
+        }
     }
 
     // ---- cartão ----

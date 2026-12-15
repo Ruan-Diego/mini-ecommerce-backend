@@ -30,11 +30,11 @@ class PagamentoTest {
     private static final CartaoUsado CARTAO = new CartaoUsado("1112", 2);
 
     private static Pagamento cartao() {
-        return Pagamento.cartao(new PedidoId(UUID.randomUUID()), new ClienteId("ana"), Dinheiro.de("219.90"), CARTAO, T0);
+        return Pagamento.cartao(PagamentoId.novo(), new PedidoId(UUID.randomUUID()), new ClienteId("ana"), Dinheiro.de("219.90"), CARTAO, T0);
     }
 
     private static Pagamento pix() {
-        return Pagamento.pix(new PedidoId(UUID.randomUUID()), new ClienteId("ana"), Dinheiro.de("219.90"), T0);
+        return Pagamento.pix(PagamentoId.novo(), new PedidoId(UUID.randomUUID()), new ClienteId("ana"), Dinheiro.de("219.90"), T0);
     }
 
     private static Pagamento noStatus(StatusPagamento status) {
@@ -74,7 +74,7 @@ class PagamentoTest {
 
     @Test
     void recusaValorNaoPositivo() {
-        assertThatThrownBy(() -> Pagamento.cartao(new PedidoId(UUID.randomUUID()), new ClienteId("a"), Dinheiro.ZERO, CARTAO, T0))
+        assertThatThrownBy(() -> Pagamento.cartao(PagamentoId.novo(), new PedidoId(UUID.randomUUID()), new ClienteId("a"), Dinheiro.ZERO, CARTAO, T0))
                 .isInstanceOf(RegraDeNegocioException.class);
     }
 

@@ -20,7 +20,7 @@ import java.util.UUID;
 public class GatewayFakeAdapter implements GatewayPagamento {
 
     @Override
-    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas) {
+    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas, String chave) {
         String transacaoId = novaTransacao();
         int ultimoDigito = numeroCartao.charAt(numeroCartao.length() - 1) - '0';
         return ultimoDigito % 2 == 0
@@ -29,7 +29,7 @@ public class GatewayFakeAdapter implements GatewayPagamento {
     }
 
     @Override
-    public CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm) {
+    public CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm, String chave) {
         String transacaoId = novaTransacao();
         String codigo = "00020126FAKE" + transacaoId.replace("-", "").toUpperCase() + "5204000053039865406"
                 + valor.valor().toPlainString().replace(".", "") + "6304";
