@@ -15,10 +15,11 @@ public interface BuscarProdutosUseCase {
 
     /**
      * Todos os campos são opcionais (nulo = sem filtro). Categoria inclui as subcategorias.
-     * Disponibilidade em estoque entra quando existir o estoque-service (Fase 4).
+     * `somenteDisponiveis` usa os avisos do estoque-service, que chegam por evento: logo depois de uma venda, o
+     * filtro pode levar alguns instantes para tirar o produto da lista.
      */
     record Filtro(String texto, Slug categoria, Dinheiro precoMin, Dinheiro precoMax, Ordem ordem,
-                  Integer pagina, Integer tamanho) {
+                  Integer pagina, Integer tamanho, boolean somenteDisponiveis) {
 
         public static final int TAMANHO_PADRAO = 24;
         public static final int TAMANHO_MAXIMO = 100;
@@ -37,6 +38,12 @@ public interface BuscarProdutosUseCase {
             if (precoMin != null && precoMax != null && precoMin.compareTo(precoMax) > 0) {
                 throw new RegraDeNegocioException("preço mínimo maior que o máximo");
             }
+        }
+
+        /** Sem o filtro de disponibilidade. */
+        public Filtro(String texto, Slug categoria, Dinheiro precoMin, Dinheiro precoMax, Ordem ordem,
+                      Integer pagina, Integer tamanho) {
+            this(texto, categoria, precoMin, precoMax, ordem, pagina, tamanho, false);
         }
 
         public static Filtro vazio() {

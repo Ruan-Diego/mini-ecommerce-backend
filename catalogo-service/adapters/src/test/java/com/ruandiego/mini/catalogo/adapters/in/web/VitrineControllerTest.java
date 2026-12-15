@@ -1,6 +1,7 @@
 package com.ruandiego.mini.catalogo.adapters.in.web;
 
 import com.ruandiego.mini.catalogo.application.memoria.CategoriaRepositoryEmMemoria;
+import com.ruandiego.mini.catalogo.application.memoria.DisponibilidadesEmMemoria;
 import com.ruandiego.mini.catalogo.application.memoria.ProdutoRepositoryEmMemoria;
 import com.ruandiego.mini.catalogo.domain.model.Categoria;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
@@ -38,6 +39,9 @@ class VitrineControllerTest {
     @Autowired
     private CategoriaRepositoryEmMemoria categorias;
 
+    @Autowired
+    private DisponibilidadesEmMemoria disponibilidades;
+
     private Categoria esferas;
     private Categoria pecas;
 
@@ -45,6 +49,7 @@ class VitrineControllerTest {
     void cenario() {
         produtos.limpar();
         categorias.limpar();
+        disponibilidades.limpar();
         esferas = Categoria.criar("Esferas", new Slug("esferas"), null);
         pecas = Categoria.criar("Peças", new Slug("pecas"), null);
         categorias.salvar(esferas);
@@ -82,10 +87,16 @@ class VitrineControllerTest {
     }
 
     @Test
-    void aceitaDisponivelSemFiltrarAteAFase4() throws Exception {
+    void disponivelTrazSoQuemTemSaldoNoEstoque() throws Exception {
+        java.time.Instant agora = java.time.Instant.parse("2026-12-15T12:00:00Z");
+        disponibilidades.registrar(produtos.buscarPorSlug(new Slug("esfera-chrome")).orElseThrow().id(), true, agora);
+        disponibilidades.registrar(produtos.buscarPorSlug(new Slug("esfera-opala")).orElseThrow().id(), false, agora);
+
         mvc.perform(get("/produtos").param("disponivel", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(3));
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.itens[0].slug").value("esfera-chrome"));
+        mvc.perform(get("/produtos").param("disponivel", "false")).andExpect(jsonPath("$.total").value(3));
     }
 
     @Test

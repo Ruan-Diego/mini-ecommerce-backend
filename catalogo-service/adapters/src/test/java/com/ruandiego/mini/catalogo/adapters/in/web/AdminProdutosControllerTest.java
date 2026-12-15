@@ -192,6 +192,19 @@ class AdminProdutosControllerTest {
     }
 
     @Test
+    void listaPorIdsTrazSoOsPedidos() throws Exception {
+        cadastrar("ESF-CHROME", "Esfera Chrome", "289.00");
+        cadastrar("ESF-LIME", "Esfera Lime", "199.00");
+        String lime = produtos.buscarPorSlug(new Slug("esfera-lime")).orElseThrow().id().toString();
+
+        mvc.perform(get("/admin/produtos/por-ids").param("ids", lime + "," + java.util.UUID.randomUUID()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nome").value("Esfera Lime"));
+        mvc.perform(get("/admin/produtos/por-ids").param("ids", "abc")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void imagemSemTextoAlternativoEh422() throws Exception {
         cadastrar("ESF-CHROME", "Esfera Chrome", "289.00");
         Produto produto = produtos.buscarPorSlug(new Slug("esfera-chrome")).orElseThrow();

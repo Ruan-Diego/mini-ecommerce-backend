@@ -4,6 +4,7 @@ import com.ruandiego.mini.catalogo.application.memoria.CategoriaRepositoryEmMemo
 import com.ruandiego.mini.catalogo.application.memoria.ProdutoRepositoryEmMemoria;
 import com.ruandiego.mini.catalogo.application.memoria.PublicadorEventosEmMemoria;
 import com.ruandiego.mini.catalogo.application.memoria.ArmazenamentoImagensEmMemoria;
+import com.ruandiego.mini.catalogo.application.memoria.DisponibilidadesEmMemoria;
 import com.ruandiego.mini.catalogo.application.service.AdministracaoProdutosService;
 import com.ruandiego.mini.catalogo.application.service.ImagensProdutoService;
 import com.ruandiego.mini.catalogo.application.service.ConsultaCatalogoService;
@@ -22,8 +23,13 @@ import java.time.ZoneOffset;
 class CatalogoEmMemoria {
 
     @Bean
-    ProdutoRepositoryEmMemoria produtos() {
-        return new ProdutoRepositoryEmMemoria();
+    DisponibilidadesEmMemoria disponibilidades() {
+        return new DisponibilidadesEmMemoria();
+    }
+
+    @Bean
+    ProdutoRepositoryEmMemoria produtos(DisponibilidadesEmMemoria disponibilidades) {
+        return new ProdutoRepositoryEmMemoria(disponibilidades);
     }
 
     @Bean

@@ -2,12 +2,14 @@ package com.ruandiego.mini.catalogo.application.memoria;
 
 import com.ruandiego.mini.catalogo.application.contrato.ProdutoRepositoryContrato;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
+import com.ruandiego.mini.catalogo.application.port.out.Disponibilidades;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 
 /** O adapter em memória passa no mesmo contrato que o JPA. */
 class ProdutoRepositoryEmMemoriaTest extends ProdutoRepositoryContrato {
 
-    private final ProdutoRepositoryEmMemoria produtos = new ProdutoRepositoryEmMemoria();
+    private final DisponibilidadesEmMemoria disponibilidades = new DisponibilidadesEmMemoria();
+    private final ProdutoRepositoryEmMemoria produtos = new ProdutoRepositoryEmMemoria(disponibilidades);
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
 
     @Override
@@ -18,5 +20,10 @@ class ProdutoRepositoryEmMemoriaTest extends ProdutoRepositoryContrato {
     @Override
     protected CategoriaRepository categorias() {
         return categorias;
+    }
+
+    @Override
+    protected Disponibilidades disponibilidades() {
+        return disponibilidades;
     }
 }

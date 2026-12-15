@@ -3,6 +3,7 @@ package com.ruandiego.mini.catalogo.application.service;
 import com.ruandiego.mini.catalogo.application.NaoEncontradoException;
 import com.ruandiego.mini.catalogo.application.Pagina;
 import com.ruandiego.mini.catalogo.application.memoria.CategoriaRepositoryEmMemoria;
+import com.ruandiego.mini.catalogo.application.memoria.DisponibilidadesEmMemoria;
 import com.ruandiego.mini.catalogo.application.memoria.ProdutoRepositoryEmMemoria;
 import com.ruandiego.mini.catalogo.application.port.in.BuscarProdutosUseCase.Filtro;
 import com.ruandiego.mini.catalogo.application.port.in.BuscarProdutosUseCase.Ordem;
@@ -26,7 +27,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ConsultaCatalogoServiceTest {
 
-    private final ProdutoRepositoryEmMemoria produtos = new ProdutoRepositoryEmMemoria();
+    private final DisponibilidadesEmMemoria disponibilidades = new DisponibilidadesEmMemoria();
+    private final ProdutoRepositoryEmMemoria produtos = new ProdutoRepositoryEmMemoria(disponibilidades);
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final ConsultaCatalogoService service = new ConsultaCatalogoService(produtos, categorias);
 
@@ -50,8 +52,35 @@ class ConsultaCatalogoServiceTest {
         produto("ANL-CLAY", "Anel Clay", "99.00", aneis.id(), false); // inativo
     }
 
+    /** O aviso entra pelo port de entrada (como faz o listener) e a busca da vitrine passa a respeitá-lo. */
+    @Test
+    void soDisponiveisSegueOsAvisosDoEstoque() {
+        DisponibilidadeService avisos = new DisponibilidadeService(disponibilidades);
+        Filtro filtro = new Filtro(null, null, null, null, null, null, null, true);
+        assertThat(service.buscar(filtro).itens()).isEmpty();
+
+        ProdutoId chrome = service.buscar(new Filtro("chrome", null, null, null, null, null, null)).itens().get(0).id();
+        avisos.registrar(chrome, true, java.time.Instant.parse("2026-12-15T12:00:00Z"));
+        assertThat(nomes(service.buscar(filtro))).containsExactly("Esfera Chrome");
+
+        avisos.registrar(chrome, false, java.time.Instant.parse("2026-12-15T12:00:01Z"));
+        assertThat(service.buscar(filtro).itens()).isEmpty();
+    }
+
     @Nested
     class ListarParaAdmin {
+
+        @Test
+        void listaPorIdsEmOrdemAlfabeticaComLimite() {
+            List<ProdutoId> ids = service.listarParaAdmin(new ListarProdutosAdminUseCase.Filtro("anel", null, null))
+                    .itens().stream().map(Produto::id).toList().reversed();
+
+            assertThat(service.listarPorIds(ids)).extracting(Produto::nome).containsExactly("Anel Clay", "Anel Íris");
+            assertThat(service.listarPorIds(List.of())).isEmpty();
+            List<ProdutoId> muitos = java.util.stream.Stream.generate(() -> new ProdutoId(java.util.UUID.randomUUID()))
+                    .limit(101).toList();
+            assertThatThrownBy(() -> service.listarPorIds(muitos)).isInstanceOf(RegraDeNegocioException.class);
+        }
 
         @Test
         void trazTambemOsDesativadosEmOrdemAlfabetica() {
