@@ -8,6 +8,7 @@ import com.ruandiego.mini.kernel.Dinheiro;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Produto da loja: raiz de agregado do catálogo.
@@ -35,6 +36,8 @@ public class Produto extends AggregateRoot {
     private List<Imagem> imagens;
     private CategoriaId categoriaId;
     private boolean ativo;
+    /** Nulas enquanto o admin não as informou: o frete usa então um pacote padrão. */
+    private Medidas medidas;
 
     private Produto(ProdutoId id, Sku sku, String nome, Slug slug, String descricao, Dinheiro preco,
                     List<Imagem> imagens, CategoriaId categoriaId, boolean ativo) {
@@ -61,8 +64,16 @@ public class Produto extends AggregateRoot {
 
     /** Recria um produto já existente (usado pelo adapter de persistência). Não registra eventos. */
     public static Produto reconstituir(ProdutoId id, Sku sku, String nome, Slug slug, String descricao,
-                                       Dinheiro preco, List<Imagem> imagens, CategoriaId categoriaId, boolean ativo) {
-        return new Produto(id, sku, nome, slug, descricao, preco, imagens, categoriaId, ativo);
+                                       Dinheiro preco, List<Imagem> imagens, CategoriaId categoriaId, boolean ativo,
+                                       Medidas medidas) {
+        Produto produto = new Produto(id, sku, nome, slug, descricao, preco, imagens, categoriaId, ativo);
+        produto.medidas = medidas;
+        return produto;
+    }
+
+    /** Informa (ou, com nulo, apaga) o tamanho e o peso do produto embalado. */
+    public void definirMedidas(Medidas novas) {
+        this.medidas = novas;
     }
 
     /**
@@ -187,6 +198,11 @@ public class Produto extends AggregateRoot {
 
     public CategoriaId categoriaId() {
         return categoriaId;
+    }
+
+    /** Vazio enquanto ninguém mediu o produto. */
+    public Optional<Medidas> medidas() {
+        return Optional.ofNullable(medidas);
     }
 
     public boolean ativo() {

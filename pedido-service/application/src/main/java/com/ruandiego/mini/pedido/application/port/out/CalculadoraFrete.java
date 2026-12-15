@@ -2,6 +2,7 @@ package com.ruandiego.mini.pedido.application.port.out;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.domain.model.Frete;
+import com.ruandiego.mini.pedido.domain.model.Volume;
 
 import java.util.List;
 
@@ -11,6 +12,9 @@ import java.util.List;
  */
 public interface CalculadoraFrete {
 
-    /** Opções disponíveis para o CEP (8 dígitos) e o subtotal dos itens. Nunca vazia. */
-    List<Frete> cotar(String cep, Dinheiro subtotal);
+    /**
+     * Opções disponíveis para o CEP (8 dígitos), o subtotal dos itens e o que será enviado. Nunca vazia. Sem volumes
+     * (quem cota não disse o que vai comprar), quem depende de tamanho usa um pacote padrão.
+     */
+    List<Frete> cotar(String cep, Dinheiro subtotal, List<Volume> volumes);
 }

@@ -9,6 +9,7 @@ import com.ruandiego.mini.catalogo.application.port.in.ListarProdutosAdminUseCas
 import com.ruandiego.mini.catalogo.application.port.in.ReativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
+import com.ruandiego.mini.catalogo.domain.model.Medidas;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
 import com.ruandiego.mini.catalogo.domain.model.Sku;
 import com.ruandiego.mini.catalogo.domain.model.Slug;
@@ -87,16 +88,21 @@ class AdminProdutosController {
         ProdutoId id = cadastrar.cadastrar(new CadastrarProdutoUseCase.Comando(
                 new Sku(req.sku()), req.nome(),
                 req.slug() == null || req.slug().isBlank() ? null : new Slug(req.slug()),
-                req.descricao(), new Dinheiro(req.preco()), imagens(req), categoriaId(req)));
+                req.descricao(), new Dinheiro(req.preco()), imagens(req), categoriaId(req),
+                medidas(req)));
         var local = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri();
         return ResponseEntity.created(local).body(Map.of("id", id.toString()));
+    }
+
+    private static Medidas medidas(ProdutoRequisicao req) {
+        return req.medidas() == null ? null : req.medidas().paraDominio();
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Atualiza dados e preço (SKU e slug não mudam)")
     ResponseEntity<Void> atualizar(@PathVariable String id, @Valid @RequestBody ProdutoRequisicao req) {
         atualizar.atualizar(new AtualizarProdutoUseCase.Comando(produtoId(id), req.nome(), req.descricao(),
-                new Dinheiro(req.preco()), imagens(req), categoriaId(req)));
+                new Dinheiro(req.preco()), imagens(req), categoriaId(req), medidas(req)));
         return ResponseEntity.noContent().build();
     }
 

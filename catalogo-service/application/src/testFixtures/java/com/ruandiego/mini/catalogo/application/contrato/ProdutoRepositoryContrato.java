@@ -9,6 +9,7 @@ import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository.Criter
 import com.ruandiego.mini.catalogo.domain.model.Categoria;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
+import com.ruandiego.mini.catalogo.domain.model.Medidas;
 import com.ruandiego.mini.catalogo.domain.model.Produto;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
 import com.ruandiego.mini.catalogo.domain.model.Sku;
@@ -168,6 +169,20 @@ public abstract class ProdutoRepositoryContrato {
         assertThat(segunda.total()).isEqualTo(3);
         assertThat(segunda.totalPaginas()).isEqualTo(2);
         assertThat(segunda.pagina()).isEqualTo(1);
+    }
+
+    @Test
+    void guardaEApagaAsMedidas() {
+        Produto chrome = produto("ESF-CHROME", "Esfera Chrome", "289.00", esferas, true);
+        assertThat(produtos().buscarPorId(chrome.id()).orElseThrow().medidas()).isEmpty();
+
+        chrome.definirMedidas(new Medidas(14, 15, 16, 1_250));
+        salvar(chrome);
+        assertThat(produtos().buscarPorId(chrome.id()).orElseThrow().medidas()).contains(new Medidas(14, 15, 16, 1_250));
+
+        chrome.definirMedidas(null);
+        salvar(chrome);
+        assertThat(produtos().buscarPorId(chrome.id()).orElseThrow().medidas()).isEmpty();
     }
 
     // ---- disponibilidade ----

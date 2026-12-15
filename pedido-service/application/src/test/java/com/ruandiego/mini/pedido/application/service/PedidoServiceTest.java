@@ -10,6 +10,7 @@ import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.NumeradorDePedidosEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.PedidoRepositoryEmMemoria;
+import com.ruandiego.mini.pedido.application.port.in.CotarFreteUseCase;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.Comando;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.CupomVisto;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.ItemSolicitado;
@@ -19,10 +20,12 @@ import com.ruandiego.mini.pedido.domain.TransicaoDeStatusInvalida;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
 import com.ruandiego.mini.pedido.domain.model.Desconto;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
+import com.ruandiego.mini.pedido.domain.model.Medidas;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
 import com.ruandiego.mini.pedido.domain.model.StatusPedido;
+import com.ruandiego.mini.pedido.domain.model.Volume;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +33,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,7 +50,8 @@ class PedidoServiceTest {
     private final CatalogoConsultaEmMemoria catalogo = new CatalogoConsultaEmMemoria();
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
     private final CupomConsultaEmMemoria cupons = new CupomConsultaEmMemoria();
-    private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(), catalogo, cupons,
+    private final CalculadoraFreteEmMemoria frete = new CalculadoraFreteEmMemoria();
+    private final PedidoService service = new PedidoService(pedidos, frete, catalogo, cupons,
             new NumeradorDePedidosEmMemoria(), new ChavesDeIdempotenciaEmMemoria(), outbox, Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private final ProdutoId teclado = new ProdutoId(UUID.randomUUID());
@@ -264,13 +269,43 @@ class PedidoServiceTest {
 
     @Test
     void cotaFreteNormalizandoOCep() {
-        assertThat(service.cotar("01310-100", Dinheiro.de("100.00"))).extracting(f -> f.codigo())
+        assertThat(service.cotar("01310-100", Dinheiro.de("100.00"), List.of())).extracting(f -> f.codigo())
                 .containsExactly("padrao", "expresso");
+    }
+
+    /** Se a cotação e a criação mandassem volumes diferentes, o cliente veria um frete e pagaria outro. */
+    @Test
+    void aCotacaoEOPedidoMandamOsMesmosVolumes() {
+        Medidas caixa = new Medidas(5, 20, 45, 900);
+        catalogo.cadastrar(new CatalogoConsulta.Produto(teclado, "Teclado", Dinheiro.de("200.00"), caixa));
+
+        service.cotar("01310100", Dinheiro.de("480.00"), List.of(new CotarFreteUseCase.Item(teclado, 1),
+                new CotarFreteUseCase.Item(mouse, 1), new CotarFreteUseCase.Item(teclado, 1)));
+        List<Volume> daCotacao = frete.ultimosVolumes();
+        service.criar(comando(ANA, "padrao", item(teclado, 2, "200.00"), item(mouse, 1, "80.00")));
+
+        assertThat(daCotacao).containsExactly(
+                new Volume(teclado, 2, Dinheiro.de("200.00"), Optional.of(caixa)),
+                new Volume(mouse, 1, Dinheiro.de("80.00"), Optional.empty()));
+        assertThat(frete.ultimosVolumes()).isEqualTo(daCotacao);
+    }
+
+    @Test
+    void cotacaoIgnoraProdutoDesconhecidoERecusaQuantidadeOuListaAbsurda() {
+        service.cotar("01310100", Dinheiro.de("80.00"), List.of(new CotarFreteUseCase.Item(mouse, 1),
+                new CotarFreteUseCase.Item(new ProdutoId(UUID.randomUUID()), 1)));
+        assertThat(frete.ultimosVolumes()).extracting(Volume::produtoId).containsExactly(mouse);
+
+        assertThatThrownBy(() -> service.cotar("01310100", Dinheiro.ZERO, List.of(new CotarFreteUseCase.Item(mouse, 0))))
+                .isInstanceOf(RegraDeNegocioException.class);
+        List<CotarFreteUseCase.Item> muitos = java.util.stream.Stream
+                .generate(() -> new CotarFreteUseCase.Item(new ProdutoId(UUID.randomUUID()), 1)).limit(51).toList();
+        assertThatThrownBy(() -> service.cotar("01310100", Dinheiro.ZERO, muitos)).isInstanceOf(RegraDeNegocioException.class);
     }
 
     @Test
     void recusaCepInvalidoNaCotacao() {
-        assertThatThrownBy(() -> service.cotar("123", Dinheiro.de("100.00"))).isInstanceOf(RegraDeNegocioException.class);
-        assertThatThrownBy(() -> service.cotar(null, Dinheiro.de("100.00"))).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> service.cotar("123", Dinheiro.de("100.00"), List.of())).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> service.cotar(null, Dinheiro.de("100.00"), List.of())).isInstanceOf(RegraDeNegocioException.class);
     }
 }

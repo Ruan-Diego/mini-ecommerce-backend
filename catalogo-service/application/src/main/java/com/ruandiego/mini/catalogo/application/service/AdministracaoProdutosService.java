@@ -47,6 +47,7 @@ public class AdministracaoProdutosService
         // O agregado valida as próprias regras (preço, nome, imagens) e gera o slug se faltar.
         Produto produto = Produto.criar(comando.sku(), comando.nome(), comando.slug(), comando.descricao(),
                 comando.preco(), comando.imagens(), comando.categoriaId());
+        produto.definirMedidas(comando.medidas());
 
         // Unicidade depende de outros produtos: só o repositório sabe.
         if (produtos.existeComSku(produto.sku())) {
@@ -66,6 +67,7 @@ public class AdministracaoProdutosService
         garantirQueCategoriaExiste(comando.categoriaId());
 
         produto.atualizarDados(comando.nome(), comando.descricao(), comando.imagens(), comando.categoriaId());
+        produto.definirMedidas(comando.medidas());
         produto.alterarPreco(comando.preco(), relogio.instant());
 
         salvarEPublicar(produto);
