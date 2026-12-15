@@ -54,7 +54,7 @@ class AdminPedidosControllerTest {
 
     /** 2 × 50,00 + 10,00 de frete = 110,00. */
     private Pedido pedido(String cliente, Instant criadoEm, boolean pago) {
-        Pedido pedido = Pedido.criar(new ClienteId(cliente),
+        Pedido pedido = Pedido.criar(10_001, new ClienteId(cliente),
                 List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Teclado", Dinheiro.de("50.00"), 2)),
                 new EnderecoEntrega("Ana", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
                 new Frete("padrao", "Padrão", Dinheiro.de("10.00"), 5), criadoEm);

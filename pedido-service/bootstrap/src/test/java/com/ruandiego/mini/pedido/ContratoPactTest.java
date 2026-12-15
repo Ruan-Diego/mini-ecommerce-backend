@@ -15,6 +15,8 @@ import com.ruandiego.mini.pedido.domain.model.ClienteId;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
 import com.ruandiego.mini.pedido.domain.model.Frete;
 import com.ruandiego.mini.pedido.domain.model.ItemPedido;
+import com.ruandiego.mini.pedido.domain.model.MudancaDeStatus;
+import com.ruandiego.mini.pedido.domain.model.PagamentoDoPedido;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
@@ -160,10 +162,16 @@ class ContratoPactTest {
     /** Grava um pedido pronto pelo port (como se tivesse passado pelos status anteriores). */
     private void salvar(PedidoId id, String cliente, StatusPedido status) {
         Instant criadoEm = Instant.parse("2026-11-20T12:00:00Z");
-        pedidos.salvar(Pedido.reconstituir(id, new ClienteId(cliente),
+        Instant pagoEm = criadoEm.plusSeconds(60);
+        boolean pago = status != StatusPedido.AGUARDANDO_PAGAMENTO;
+        List<MudancaDeStatus> historico = pago
+                ? List.of(new MudancaDeStatus(StatusPedido.AGUARDANDO_PAGAMENTO, criadoEm), new MudancaDeStatus(status, pagoEm))
+                : List.of(new MudancaDeStatus(StatusPedido.AGUARDANDO_PAGAMENTO, criadoEm));
+        pedidos.salvar(Pedido.reconstituir(id, 10_482, new ClienteId(cliente),
                 List.of(new ItemPedido(PRODUTO, "Esfera Chrome", Dinheiro.de("100.00"), 2)),
                 new EnderecoEntrega("Ana Souza", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
-                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), null, status, criadoEm, criadoEm,
+                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), null, status, historico,
+                pago ? new PagamentoDoPedido("CARTAO", 3, "1112") : null, criadoEm, pago ? pagoEm : criadoEm,
                 status == StatusPedido.ENVIADO ? "BR123456789" : null));
     }
 

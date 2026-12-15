@@ -13,6 +13,7 @@ import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
 import com.ruandiego.mini.pagamento.application.port.out.PedidosCancelados;
 import com.ruandiego.mini.pagamento.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.pagamento.domain.RegraDeNegocioException;
+import com.ruandiego.mini.pagamento.domain.model.CartaoUsado;
 import com.ruandiego.mini.pagamento.domain.model.ClienteId;
 import com.ruandiego.mini.pagamento.domain.model.MetodoPagamento;
 import com.ruandiego.mini.pagamento.domain.model.Pagamento;
@@ -55,13 +56,15 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
     @Override
     public Pagamento iniciar(Comando comando) {
         Instant agora = relogio.instant();
-        validarCartao(comando);
+        // Valida antes de falar com o gateway: um pedido de 4 parcelas não pode virar cobrança.
+        CartaoUsado cartao = cartaoUsado(comando);
         exigirPedidoAbertoParaPagamento(comando.pedido(), agora);
 
         Pagamento pagamento;
         if (comando.metodo() == MetodoPagamento.CARTAO) {
-            pagamento = Pagamento.cartao(comando.pedido(), comando.cliente(), comando.valor(), agora);
-            GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(comando.valor(), comando.numeroCartao());
+            pagamento = Pagamento.cartao(comando.pedido(), comando.cliente(), comando.valor(), cartao, agora);
+            GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(comando.valor(), comando.numeroCartao(),
+                    cartao.parcelas());
             pagamento.vincularTransacao(resultado.transacaoId());
             if (resultado.aprovado()) {
                 pagamento.aprovar(agora);
@@ -167,14 +170,14 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
     }
 
     /** O número do cartão só é conferido no formato (13 a 19 dígitos) e nunca entra em mensagem de erro. */
-    private static void validarCartao(Comando comando) {
-        if (comando.metodo() != MetodoPagamento.CARTAO) {
-            return;
+    private static CartaoUsado cartaoUsado(Comando comando) {
+        if (comando.metodo() == MetodoPagamento.CARTAO) {
+            return CartaoUsado.de(comando.numeroCartao(), comando.parcelas());
         }
-        String numero = comando.numeroCartao();
-        if (numero == null || !numero.matches("[0-9]{13,19}")) {
-            throw new RegraDeNegocioException("número do cartão deve ter de 13 a 19 dígitos");
+        if (comando.parcelas() != 1) {
+            throw new RegraDeNegocioException("o Pix é sempre à vista");
         }
+        return null;
     }
 
     /**

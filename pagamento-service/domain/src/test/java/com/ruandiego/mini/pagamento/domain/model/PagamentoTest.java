@@ -27,8 +27,10 @@ class PagamentoTest {
     private static final Instant T1 = Instant.parse("2026-11-20T10:10:00Z");
     private static final Instant DEPOIS_DO_PRAZO = T0.plusSeconds(30 * 60);
 
+    private static final CartaoUsado CARTAO = new CartaoUsado("1112", 2);
+
     private static Pagamento cartao() {
-        return Pagamento.cartao(new PedidoId(UUID.randomUUID()), new ClienteId("ana"), Dinheiro.de("219.90"), T0);
+        return Pagamento.cartao(new PedidoId(UUID.randomUUID()), new ClienteId("ana"), Dinheiro.de("219.90"), CARTAO, T0);
     }
 
     private static Pagamento pix() {
@@ -37,7 +39,7 @@ class PagamentoTest {
 
     private static Pagamento noStatus(StatusPagamento status) {
         return Pagamento.reconstituir(PagamentoId.novo(), new PedidoId(UUID.randomUUID()), new ClienteId("ana"),
-                MetodoPagamento.PIX, Dinheiro.de("10.00"), status, "tx-1", "codigo", T0.plusSeconds(1800), null, T0, T0);
+                MetodoPagamento.PIX, Dinheiro.de("10.00"), null, status, "tx-1", "codigo", T0.plusSeconds(1800), null, T0, T0);
     }
 
     // ---- criação ----
@@ -59,8 +61,20 @@ class PagamentoTest {
     }
 
     @Test
+    void doCartaoSoFicamOFinalEAsParcelas() {
+        CartaoUsado usado = CartaoUsado.de("4111111111111112", 3);
+
+        assertThat(usado).isEqualTo(new CartaoUsado("1112", 3));
+        assertThat(usado.toString()).doesNotContain("4111");
+        assertThatThrownBy(() -> CartaoUsado.de("4111111111111112", 4)).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> CartaoUsado.de("4111111111111112", 0)).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> CartaoUsado.de("4111 1111", 1)).isInstanceOf(RegraDeNegocioException.class)
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("4111"));
+    }
+
+    @Test
     void recusaValorNaoPositivo() {
-        assertThatThrownBy(() -> Pagamento.cartao(new PedidoId(UUID.randomUUID()), new ClienteId("a"), Dinheiro.ZERO, T0))
+        assertThatThrownBy(() -> Pagamento.cartao(new PedidoId(UUID.randomUUID()), new ClienteId("a"), Dinheiro.ZERO, CARTAO, T0))
                 .isInstanceOf(RegraDeNegocioException.class);
     }
 
@@ -96,6 +110,9 @@ class PagamentoTest {
         assertThat(pagamento.status()).isEqualTo(StatusPagamento.APROVADO);
         assertThat(pagamento.eventosPendentes()).singleElement().isInstanceOfSatisfying(PagamentoAprovado.class, e -> {
             assertThat(e.tipo()).isEqualTo("pagamento.aprovado");
+            assertThat(e.metodo()).isEqualTo("CARTAO");
+            assertThat(e.parcelas()).isEqualTo(2);
+            assertThat(e.finalCartao()).isEqualTo("1112");
             assertThat(e.pagamentoId()).isEqualTo(pagamento.id().toString());
             assertThat(e.pedidoId()).isEqualTo(pagamento.pedidoId().toString());
             assertThat(e.valor()).isEqualByComparingTo("219.90");

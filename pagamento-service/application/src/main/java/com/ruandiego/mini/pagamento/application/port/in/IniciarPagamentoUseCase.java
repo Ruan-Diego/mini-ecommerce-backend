@@ -9,8 +9,17 @@ import com.ruandiego.mini.pagamento.domain.model.PedidoId;
 /** Inicia o pagamento de um pedido, no cartão (resposta na hora) ou por Pix (pendente até o webhook). */
 public interface IniciarPagamentoUseCase {
 
-    /** `numeroCartao` só vale para CARTAO: vai para o gateway e não é guardado nem registrado em lugar nenhum. */
-    record Comando(ClienteId cliente, PedidoId pedido, Dinheiro valor, MetodoPagamento metodo, String numeroCartao) {
+    /**
+     * `numeroCartao` só vale para CARTAO: vai para o gateway e não é guardado nem registrado em lugar nenhum (só os
+     * 4 últimos dígitos ficam). `parcelas` também: no Pix é sempre 1.
+     */
+    record Comando(ClienteId cliente, PedidoId pedido, Dinheiro valor, MetodoPagamento metodo, String numeroCartao,
+                   int parcelas) {
+
+        /** À vista. */
+        public Comando(ClienteId cliente, PedidoId pedido, Dinheiro valor, MetodoPagamento metodo, String numeroCartao) {
+            this(cliente, pedido, valor, metodo, numeroCartao, 1);
+        }
     }
 
     Pagamento iniciar(Comando comando);

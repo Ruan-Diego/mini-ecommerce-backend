@@ -266,7 +266,8 @@ class PedidoIntegracaoTest {
     // ---- consumo de eventos do pagamento: idempotência, retry e DLQ ----
 
     private void enviarEventoDePagamento(String chave, String messageId, String clienteId, String valor, String traceId) {
-        String corpo = "{\"pagamentoId\":\"%s\",\"pedidoId\":\"%s\",\"clienteId\":\"%s\",\"valor\":%s,\"transacaoId\":\"tx-1\"}"
+        String corpo = ("{\"pagamentoId\":\"%s\",\"pedidoId\":\"%s\",\"clienteId\":\"%s\",\"valor\":%s,\"transacaoId\":\"tx-1\","
+                + "\"metodo\":\"CARTAO\",\"parcelas\":3,\"finalCartao\":\"1112\"}")
                 .formatted(UUID.randomUUID(), pedidoDoBanco(), clienteId, valor);
         var construtor = MessageBuilder.withBody(corpo.getBytes(StandardCharsets.UTF_8))
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON)
@@ -299,6 +300,13 @@ class PedidoIntegracaoTest {
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(tentativas.total()).isEqualTo(3));
 
         assertThat(statusDoPedido()).isEqualTo("PAGO");
+        mvc.perform(como("ana", get("/pedidos/" + pedidoDoBanco())))
+                .andExpect(jsonPath("$.numero").isNumber())
+                .andExpect(jsonPath("$.pagamento.metodo").value("CARTAO"))
+                .andExpect(jsonPath("$.pagamento.parcelas").value(3))
+                .andExpect(jsonPath("$.pagamento.finalCartao").value("1112"))
+                .andExpect(jsonPath("$.historico[0].status").value("AGUARDANDO_PAGAMENTO"))
+                .andExpect(jsonPath("$.historico[1].status").value("PAGO"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE tipo = 'pedido.pago'", Integer.class)).isEqualTo(1);
         assertThat(contar("mensagens_processadas")).isEqualTo(1);
         assertThat(rabbit.receive("pedido.pagamento.dlq")).isNull();

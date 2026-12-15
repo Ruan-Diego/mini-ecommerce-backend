@@ -2,6 +2,7 @@ package com.ruandiego.mini.pagamento.application.contrato;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
+import com.ruandiego.mini.pagamento.domain.model.CartaoUsado;
 import com.ruandiego.mini.pagamento.domain.model.ClienteId;
 import com.ruandiego.mini.pagamento.domain.model.MetodoPagamento;
 import com.ruandiego.mini.pagamento.domain.model.Pagamento;
@@ -23,7 +24,8 @@ public abstract class PagamentoRepositoryContrato {
     protected abstract PagamentoRepository pagamentos();
 
     private static Pagamento cartao(PedidoId pedido, Instant criadoEm, String transacao) {
-        Pagamento pagamento = Pagamento.cartao(pedido, new ClienteId("ana"), Dinheiro.de("219.90"), criadoEm);
+        Pagamento pagamento = Pagamento.cartao(pedido, new ClienteId("ana"), Dinheiro.de("219.90"),
+                new CartaoUsado("1112", 3), criadoEm);
         pagamento.vincularTransacao(transacao);
         return pagamento;
     }
@@ -51,6 +53,7 @@ public abstract class PagamentoRepositoryContrato {
         assertThat(lido.pedidoId()).isEqualTo(original.pedidoId());
         assertThat(lido.clienteId()).isEqualTo(new ClienteId("ana"));
         assertThat(lido.metodo()).isEqualTo(MetodoPagamento.CARTAO);
+        assertThat(lido.cartao()).isEqualTo(new CartaoUsado("1112", 3));
         assertThat(lido.valor()).isEqualTo(Dinheiro.de("219.90"));
         assertThat(lido.status()).isEqualTo(StatusPagamento.RECUSADO);
         assertThat(lido.motivoRecusa()).isEqualTo("cartão recusado");
@@ -70,6 +73,8 @@ public abstract class PagamentoRepositoryContrato {
         Pagamento lido = pagamentos().buscarPorId(original.id()).orElseThrow();
 
         assertThat(lido.metodo()).isEqualTo(MetodoPagamento.PIX);
+        assertThat(lido.cartao()).isNull();
+        assertThat(lido.parcelas()).isEqualTo(1);
         assertThat(lido.status()).isEqualTo(StatusPagamento.PENDENTE);
         assertThat(lido.pixCodigo()).isEqualTo("00020126FAKEtx-pix");
         assertThat(lido.pixExpiraEm()).isEqualTo(T0.plusSeconds(1800));

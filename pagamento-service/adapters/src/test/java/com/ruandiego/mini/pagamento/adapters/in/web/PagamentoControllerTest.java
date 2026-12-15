@@ -95,6 +95,19 @@ class PagamentoControllerTest {
     }
 
     @Test
+    void cartaoParceladoVoltaComParcelasEFinalDoCartao() throws Exception {
+        String corpo = cartao("4111111111111112").replace("}", ",\"parcelas\":3}");
+
+        mvc.perform(como("ana", post("/pagamentos")).contentType(MediaType.APPLICATION_JSON)
+                        .content(corpo.replace("\"parcelas\":3", "\"parcelas\":4")))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(como("ana", post("/pagamentos")).contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.parcelas").value(3))
+                .andExpect(jsonPath("$.finalCartao").value("1112"));
+    }
+
+    @Test
     void cartaoRecusadoNaoEErroHttp() throws Exception {
         gateway.aprovarCartoes(false);
 
@@ -154,7 +167,7 @@ class PagamentoControllerTest {
     @Test
     void oNumeroDoCartaoNaoApareceNoToStringDaRequisicao() {
         PagamentoRequisicao requisicao = new PagamentoRequisicao(UUID.randomUUID(), java.math.BigDecimal.TEN,
-                com.ruandiego.mini.pagamento.domain.model.MetodoPagamento.CARTAO, "4111111111111112");
+                com.ruandiego.mini.pagamento.domain.model.MetodoPagamento.CARTAO, "4111111111111112", 3);
 
         assertThat(requisicao.toString()).doesNotContain("4111111111111112").contains("***");
     }

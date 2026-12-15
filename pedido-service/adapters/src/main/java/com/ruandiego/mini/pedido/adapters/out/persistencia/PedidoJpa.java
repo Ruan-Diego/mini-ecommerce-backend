@@ -18,6 +18,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 /** Linha da tabela pedido (e seus itens). Só dados: a máquina de estados fica no Pedido do domínio. */
 @Entity
@@ -27,6 +29,9 @@ class PedidoJpa {
     @Id
     @Column(columnDefinition = "char(36)")
     private String id;
+
+    @Column(nullable = false)
+    private long numero;
 
     @Column(name = "cliente_id", nullable = false, length = 64)
     private String clienteId;
@@ -86,6 +91,15 @@ class PedidoJpa {
     @Column(name = "codigo_rastreio", length = 40)
     private String codigoRastreio;
 
+    @Column(name = "pagamento_metodo", length = 20)
+    private String pagamentoMetodo;
+
+    @Column(name = "pagamento_parcelas")
+    private Integer pagamentoParcelas;
+
+    @Column(name = "pagamento_final_cartao", columnDefinition = "char(4)")
+    private String pagamentoFinalCartao;
+
     /**
      * Controle de concorrência otimista: o Hibernate só grava se a linha ainda estiver na versão lida. Protege a
      * corrida entre o job de expiração e o pagamento aprovado: quem chegar depois falha em vez de sobrescrever.
@@ -93,11 +107,19 @@ class PedidoJpa {
     @Version
     private Long versao;
 
-    // EAGER porque o Pedido do domínio sempre vem com os itens.
+    // EAGER porque o Pedido do domínio sempre vem com os itens e o histórico. SUBSELECT busca as linhas de todos os
+    // pedidos carregados em uma consulta por tabela: sem isso, uma página de 20 pedidos faria 40 consultas a mais.
     @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
     @CollectionTable(name = "item_pedido", joinColumns = @JoinColumn(name = "pedido_id", columnDefinition = "char(36)"))
     @OrderColumn(name = "posicao")
     private List<ItemPedidoJpa> itens = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @CollectionTable(name = "historico_pedido", joinColumns = @JoinColumn(name = "pedido_id", columnDefinition = "char(36)"))
+    @OrderColumn(name = "posicao")
+    private List<MudancaDeStatusJpa> historico = new ArrayList<>();
 
     protected PedidoJpa() {
         // exigido pelo JPA
@@ -108,9 +130,10 @@ class PedidoJpa {
     }
 
     /** Copia os campos de um pedido do domínio para esta linha (nova ou já existente). */
-    void preencher(String clienteId, StatusPedido status, String freteCodigo, String freteNome, BigDecimal freteValor,
+    void preencher(long numero, String clienteId, StatusPedido status, String freteCodigo, String freteNome, BigDecimal freteValor,
                    int fretePrazoDias, String[] endereco, Instant criadoEm, Instant atualizadoEm,
                    String codigoRastreio, List<ItemPedidoJpa> novosItens) {
+        this.numero = numero;
         this.clienteId = clienteId;
         this.status = status;
         this.freteCodigo = freteCodigo;
@@ -135,6 +158,37 @@ class PedidoJpa {
     void preencherDesconto(String cupomCodigo, BigDecimal desconto) {
         this.cupomCodigo = cupomCodigo;
         this.desconto = desconto;
+    }
+
+    void preencherPagamento(String metodo, Integer parcelas, String finalCartao) {
+        this.pagamentoMetodo = metodo;
+        this.pagamentoParcelas = parcelas;
+        this.pagamentoFinalCartao = finalCartao;
+    }
+
+    /** O histórico só cresce: as linhas já gravadas não são tocadas, só entram as novas. */
+    void completarHistorico(List<MudancaDeStatusJpa> completo) {
+        historico.addAll(completo.subList(historico.size(), completo.size()));
+    }
+
+    long getNumero() {
+        return numero;
+    }
+
+    String getPagamentoMetodo() {
+        return pagamentoMetodo;
+    }
+
+    Integer getPagamentoParcelas() {
+        return pagamentoParcelas;
+    }
+
+    String getPagamentoFinalCartao() {
+        return pagamentoFinalCartao;
+    }
+
+    List<MudancaDeStatusJpa> getHistorico() {
+        return historico;
     }
 
     String getCupomCodigo() {

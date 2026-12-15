@@ -17,7 +17,7 @@ class GatewayFakeAdapterTest {
     @ParameterizedTest
     @ValueSource(strings = {"4111111111111110", "4111111111111112", "4111111111111114", "4111111111111116", "4111111111111118"})
     void cartaoComFinalParAprova(String numero) {
-        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero);
+        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero, 1);
 
         assertThat(resultado.aprovado()).isTrue();
         assertThat(resultado.motivoRecusa()).isNull();
@@ -27,7 +27,7 @@ class GatewayFakeAdapterTest {
     @ParameterizedTest
     @ValueSource(strings = {"4111111111111111", "4111111111111113", "4111111111111115", "4111111111111117", "4111111111111119"})
     void cartaoComFinalImparRecusa(String numero) {
-        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero);
+        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero, 1);
 
         assertThat(resultado.aprovado()).isFalse();
         assertThat(resultado.motivoRecusa()).isNotBlank().doesNotContain(numero);
@@ -35,8 +35,8 @@ class GatewayFakeAdapterTest {
 
     @Test
     void cadaCobrancaTemUmaTransacaoDiferente() {
-        String a = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112").transacaoId();
-        String b = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112").transacaoId();
+        String a = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112", 1).transacaoId();
+        String b = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112", 1).transacaoId();
 
         assertThat(a).isNotEqualTo(b);
     }

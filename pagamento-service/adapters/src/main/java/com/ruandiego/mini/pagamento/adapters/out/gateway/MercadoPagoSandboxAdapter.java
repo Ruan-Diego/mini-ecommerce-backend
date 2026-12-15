@@ -68,7 +68,7 @@ public class MercadoPagoSandboxAdapter implements GatewayPagamento {
     }
 
     @Override
-    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao) {
+    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas) {
         try {
             int ultimoDigito = numeroCartao.charAt(numeroCartao.length() - 1) - '0';
             String titular = ultimoDigito % 2 == 0 ? "APRO" : "OTHE";
@@ -80,7 +80,7 @@ public class MercadoPagoSandboxAdapter implements GatewayPagamento {
                     .body(Map.of(
                             "transaction_amount", valor.valor(),
                             "token", token,
-                            "installments", 1,
+                            "installments", parcelas,
                             "payment_method_id", numeroCartao.startsWith("4") ? "visa" : "master",
                             "payer", Map.of("email", emailPagador)))
                     .retrieve().body(PagamentoMp.class);

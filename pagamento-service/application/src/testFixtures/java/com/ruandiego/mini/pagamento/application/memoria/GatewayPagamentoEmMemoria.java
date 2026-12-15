@@ -17,6 +17,7 @@ public class GatewayPagamentoEmMemoria implements GatewayPagamento {
 
     private final AtomicInteger sequencia = new AtomicInteger();
     private final List<String> cartoesCobrados = new ArrayList<>();
+    private final List<Integer> parcelasCobradas = new ArrayList<>();
     private final List<String> estornos = new ArrayList<>();
     private boolean aprovarCartoes = true;
     private boolean foraDoAr;
@@ -33,14 +34,19 @@ public class GatewayPagamentoEmMemoria implements GatewayPagamento {
         return cartoesCobrados;
     }
 
+    public List<Integer> parcelasCobradas() {
+        return parcelasCobradas;
+    }
+
     public List<String> estornos() {
         return estornos;
     }
 
     @Override
-    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao) {
+    public ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas) {
         verificarDisponibilidade();
         cartoesCobrados.add(numeroCartao);
+        parcelasCobradas.add(parcelas);
         String transacao = "tx-" + sequencia.incrementAndGet();
         return aprovarCartoes
                 ? new ResultadoCartao(transacao, true, null)

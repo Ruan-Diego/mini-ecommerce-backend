@@ -23,7 +23,7 @@ public abstract class OutboxContrato {
     protected abstract Outbox outbox();
 
     private static PagamentoAprovado aprovado(String pagamento, Instant quando) {
-        return new PagamentoAprovado(pagamento, "ped-1", "c1", new BigDecimal("219.90"), "tx-1", quando);
+        return new PagamentoAprovado(pagamento, "ped-1", "c1", new BigDecimal("219.90"), "tx-1", "PIX", 1, null, quando);
     }
 
     @Test
