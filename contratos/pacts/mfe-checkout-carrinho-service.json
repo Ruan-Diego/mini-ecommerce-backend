@@ -33,6 +33,7 @@
       },
       "response": {
         "body": {
+          "cupom": null,
           "desconto": 0,
           "itens": [
             {
@@ -52,6 +53,14 @@
         },
         "matchingRules": {
           "body": {
+            "$.cupom": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "null"
+                }
+              ]
+            },
             "$.desconto": {
               "combine": "AND",
               "matchers": [

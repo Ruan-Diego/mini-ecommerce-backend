@@ -29,6 +29,9 @@
           "cep": [
             "01310100"
           ],
+          "itens": [
+            "11111111-1111-4111-8111-111111111111:2"
+          ],
           "subtotal": [
             "200.00"
           ]
@@ -106,14 +109,18 @@
       }
     },
     {
-      "description": "a criação de um pedido com frete padrão",
+      "description": "a criação de um pedido com cupom",
       "providerStates": [
         {
-          "name": "o produto 11111111-1111-4111-8111-111111111111 custa 100,00 no catálogo"
+          "name": "o produto 11111111-1111-4111-8111-111111111111 custa 100,00 e o cupom BEMVINDO desconta 20,00"
         }
       ],
       "request": {
         "body": {
+          "cupom": {
+            "codigo": "BEMVINDO",
+            "descontoVisto": 20
+          },
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -167,6 +174,8 @@
       "response": {
         "body": {
           "criadoEm": "2026-11-20T12:00:00.123456Z",
+          "cupom": "BEMVINDO",
+          "desconto": 20,
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -192,9 +201,10 @@
               "subtotal": 200
             }
           ],
+          "numero": 10482,
           "status": "AGUARDANDO_PAGAMENTO",
           "subtotal": 200,
-          "total": 219.9
+          "total": 199.9
         },
         "headers": {
           "Content-Type": "application/json"
@@ -207,6 +217,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -370,6 +388,341 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[A-Z_]+"
+                }
+              ]
+            },
+            "$.subtotal": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.total": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application\\/json.*"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      }
+    },
+    {
+      "description": "a criação de um pedido com frete padrão",
+      "providerStates": [
+        {
+          "name": "o produto 11111111-1111-4111-8111-111111111111 custa 100,00 no catálogo"
+        }
+      ],
+      "request": {
+        "body": {
+          "endereco": {
+            "bairro": "Bela Vista",
+            "cep": "01310100",
+            "cidade": "São Paulo",
+            "complemento": "",
+            "destinatario": "Ana Souza",
+            "logradouro": "Av. Paulista",
+            "numero": "1000",
+            "uf": "SP"
+          },
+          "freteCodigo": "padrao",
+          "itens": [
+            {
+              "precoVisto": 100,
+              "produtoId": "11111111-1111-4111-8111-111111111111",
+              "quantidade": 2
+            }
+          ]
+        },
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer token-pact",
+          "Content-Type": "application/json",
+          "Idempotency-Key": "chave-pact"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            },
+            "Idempotency-Key": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": ".+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/pedidos/pedidos"
+      },
+      "response": {
+        "body": {
+          "criadoEm": "2026-11-20T12:00:00.123456Z",
+          "desconto": 0,
+          "endereco": {
+            "bairro": "Bela Vista",
+            "cep": "01310100",
+            "cidade": "São Paulo",
+            "destinatario": "Ana Souza",
+            "logradouro": "Av. Paulista",
+            "numero": "1000",
+            "uf": "SP"
+          },
+          "frete": {
+            "codigo": "padrao",
+            "nome": "Padrão",
+            "prazoDias": 7,
+            "valor": 19.9
+          },
+          "id": "22222222-2222-4222-8222-222222222222",
+          "itens": [
+            {
+              "nome": "Esfera Chrome",
+              "precoUnitario": 100,
+              "produtoId": "11111111-1111-4111-8111-111111111111",
+              "quantidade": 2,
+              "subtotal": 200
+            }
+          ],
+          "numero": 10482,
+          "status": "AGUARDANDO_PAGAMENTO",
+          "subtotal": 200,
+          "total": 219.9
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.criadoEm": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.endereco": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.endereco.bairro": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.endereco.cep": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.endereco.cidade": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.endereco.destinatario": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.endereco.logradouro": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.endereco.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.endereco.uf": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.frete": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.frete.codigo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.frete.nome": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.frete.prazoDias": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.frete.valor": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.itens": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.itens[*].nome": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[*].precoUnitario": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.itens[*].produtoId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.itens[*].quantidade": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.itens[*].subtotal": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
@@ -445,6 +798,7 @@
       "response": {
         "body": {
           "criadoEm": "2026-11-20T12:00:00.123456Z",
+          "desconto": 0,
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -470,6 +824,7 @@
               "subtotal": 200
             }
           ],
+          "numero": 10482,
           "status": "PAGO",
           "subtotal": 200,
           "total": 219.9
@@ -485,6 +840,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -651,6 +1014,14 @@
                 }
               ]
             },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
             "$.status": {
               "combine": "AND",
               "matchers": [
@@ -673,6 +1044,69 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application\\/json.*"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "o cancelamento de um pedido com Pix em aberto",
+      "providerStates": [
+        {
+          "name": "o pedido 22222222-2222-4222-8222-222222222222 do cliente logado está aguardando pagamento"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "Bearer token-pact"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/pedidos/pedidos/22222222-2222-4222-8222-222222222222/cancelar"
+      },
+      "response": {
+        "body": {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "status": "CANCELADO"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
                 }
               ]
             }
