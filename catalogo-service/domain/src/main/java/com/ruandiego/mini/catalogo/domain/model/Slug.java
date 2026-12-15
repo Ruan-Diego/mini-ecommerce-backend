@@ -17,10 +17,10 @@ public record Slug(String valor) {
 
     public Slug {
         if (valor == null || valor.isBlank()) {
-            throw new RegraDeNegocioException("slug é obrigatório");
+            throw new RegraDeNegocioException("slug", "slug é obrigatório");
         }
         if (valor.length() > TAMANHO_MAXIMO || !FORMATO.matcher(valor).matches()) {
-            throw new RegraDeNegocioException(
+            throw new RegraDeNegocioException("slug",
                     "slug deve ter até 80 caracteres, só minúsculas sem acento, números e hífens: " + valor);
         }
     }
@@ -28,7 +28,7 @@ public record Slug(String valor) {
     /** Gera o slug a partir de um texto livre: "Anel Íris Duplo!" vira "anel-iris-duplo". */
     public static Slug gerarDe(String texto) {
         if (texto == null || texto.isBlank()) {
-            throw new RegraDeNegocioException("não dá para gerar slug de um texto vazio");
+            throw new RegraDeNegocioException("nome", "não dá para gerar slug de um texto vazio");
         }
         String semAcento = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         String slug = semAcento.toLowerCase(Locale.ROOT)

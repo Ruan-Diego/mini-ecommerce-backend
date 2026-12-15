@@ -42,7 +42,7 @@ class CatalogoConfig {
         return transacional(new ConsultaCatalogoService(produtos, categorias), transacoes, true);
     }
 
-    /** Implementa CadastrarProduto, AtualizarProduto e DesativarProduto. */
+    /** Implementa CadastrarProduto, AtualizarProduto, DesativarProduto e ReativarProduto. */
     @Bean
     AdministracaoProdutosService administracaoProdutos(ProdutoRepository produtos, CategoriaRepository categorias,
                                                        PublicadorEventos publicador, Clock relogio,

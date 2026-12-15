@@ -94,7 +94,7 @@ public class Produto extends AggregateRoot {
     public void adicionarImagem(Imagem imagem) {
         Objects.requireNonNull(imagem, "imagem");
         if (!aceitaMaisImagens()) {
-            throw new RegraDeNegocioException("produto aceita até " + IMAGENS_MAXIMO + " imagens");
+            throw new RegraDeNegocioException("imagens", "produto aceita até " + IMAGENS_MAXIMO + " imagens");
         }
         List<Imagem> novas = new java.util.ArrayList<>(imagens);
         novas.add(imagem);
@@ -124,11 +124,11 @@ public class Produto extends AggregateRoot {
 
     private static String validarNome(String nome) {
         if (nome == null || nome.isBlank()) {
-            throw new RegraDeNegocioException("nome do produto é obrigatório");
+            throw new RegraDeNegocioException("nome", "nome do produto é obrigatório");
         }
         String limpo = nome.trim();
         if (limpo.length() > NOME_MAXIMO) {
-            throw new RegraDeNegocioException("nome do produto deve ter até " + NOME_MAXIMO + " caracteres");
+            throw new RegraDeNegocioException("nome", "nome do produto deve ter até " + NOME_MAXIMO + " caracteres");
         }
         return limpo;
     }
@@ -136,14 +136,14 @@ public class Produto extends AggregateRoot {
     private static String validarDescricao(String descricao) {
         String limpa = descricao == null ? "" : descricao.trim();
         if (limpa.length() > DESCRICAO_MAXIMA) {
-            throw new RegraDeNegocioException("descrição deve ter até " + DESCRICAO_MAXIMA + " caracteres");
+            throw new RegraDeNegocioException("descricao", "descrição deve ter até " + DESCRICAO_MAXIMA + " caracteres");
         }
         return limpa;
     }
 
     private static Dinheiro validarPreco(Dinheiro preco) {
         if (preco == null || !preco.ehPositivo()) {
-            throw new RegraDeNegocioException("preço deve ser maior que zero: " + preco);
+            throw new RegraDeNegocioException("preco", "preço deve ser maior que zero: " + preco);
         }
         return preco;
     }
@@ -151,7 +151,7 @@ public class Produto extends AggregateRoot {
     private static List<Imagem> validarImagens(List<Imagem> imagens) {
         List<Imagem> copia = imagens == null ? List.of() : List.copyOf(imagens);
         if (copia.size() > IMAGENS_MAXIMO) {
-            throw new RegraDeNegocioException("produto aceita até " + IMAGENS_MAXIMO + " imagens");
+            throw new RegraDeNegocioException("imagens", "produto aceita até " + IMAGENS_MAXIMO + " imagens");
         }
         return copia;
     }

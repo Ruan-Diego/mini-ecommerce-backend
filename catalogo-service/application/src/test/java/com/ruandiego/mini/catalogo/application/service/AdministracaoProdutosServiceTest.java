@@ -170,8 +170,20 @@ class AdministracaoProdutosServiceTest {
         }
 
         @Test
+        void reativarDevolveAVitrine() {
+            ProdutoId id = service.cadastrar(esferaChrome());
+            service.desativar(id);
+
+            service.reativar(id);
+            service.reativar(id); // idempotente
+
+            assertThat(produtos.buscarPorId(id).orElseThrow().visivelNaVitrine()).isTrue();
+        }
+
+        @Test
         void produtoInexistente() {
             assertThatThrownBy(() -> service.desativar(ProdutoId.novo())).isInstanceOf(NaoEncontradoException.class);
+            assertThatThrownBy(() -> service.reativar(ProdutoId.novo())).isInstanceOf(NaoEncontradoException.class);
         }
     }
 

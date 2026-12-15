@@ -45,14 +45,14 @@ public final class ArquivoImagem {
 
     public static ArquivoImagem de(byte[] conteudo) {
         if (conteudo == null || conteudo.length == 0) {
-            throw new RegraDeNegocioException("o arquivo da imagem está vazio");
+            throw new RegraDeNegocioException("arquivo", "o arquivo da imagem está vazio");
         }
         if (conteudo.length > TAMANHO_MAXIMO) {
-            throw new RegraDeNegocioException("a imagem deve ter até 2 MB");
+            throw new RegraDeNegocioException("arquivo", "a imagem deve ter até 2 MB");
         }
         Tipo tipo = detectar(conteudo);
         if (tipo == null) {
-            throw new RegraDeNegocioException("a imagem deve ser JPEG, PNG ou WebP");
+            throw new RegraDeNegocioException("arquivo", "a imagem deve ser JPEG, PNG ou WebP");
         }
         return new ArquivoImagem(conteudo.clone(), tipo);
     }
