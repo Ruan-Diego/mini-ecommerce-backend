@@ -6,12 +6,14 @@ import com.ruandiego.mini.estoque.domain.model.ItemEstoque;
 import com.ruandiego.mini.estoque.domain.model.ProdutoId;
 import com.ruandiego.mini.estoque.domain.model.TipoDeAjuste;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -32,6 +34,16 @@ class EstoqueController {
     @GetMapping("/estoque/{produtoId}")
     EstoqueResposta obter(@PathVariable String produtoId) {
         return EstoqueResposta.de(consultar.consultar(produtoId(produtoId)));
+    }
+
+    /**
+     * Saldo de uma página de produtos: `?ids=a,b,c` (até 100). Produto sem estoque cadastrado não vem na lista. Uma
+     * chamada só para a página inteira, em vez de uma por card.
+     */
+    @GetMapping("/estoque")
+    List<EstoqueResposta> obterVarios(@RequestParam List<String> ids) {
+        return consultar.consultarVarios(ids.stream().map(EstoqueController::produtoId).toList()).stream()
+                .map(EstoqueResposta::de).toList();
     }
 
     @PutMapping("/admin/estoque/{produtoId}")
@@ -55,7 +67,7 @@ class EstoqueController {
         }
     }
 
-    private static ProdutoId produtoId(String texto) {
+    static ProdutoId produtoId(String texto) {
         try {
             return ProdutoId.de(texto);
         } catch (IllegalArgumentException e) {

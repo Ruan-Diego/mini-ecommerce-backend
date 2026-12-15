@@ -6,7 +6,10 @@ import com.ruandiego.mini.estoque.domain.model.TipoDeAjuste;
 
 public interface AjustarEstoqueUseCase {
 
-    /** Define o saldo vendável do produto (cria o item se ainda não existe). O que está reservado não muda. */
+    /**
+     * Define o saldo vendável do produto (cria o item se ainda não existe). O que está reservado não muda. É o mesmo
+     * que um ajuste de CORRECAO e entra no histórico como tal: nenhuma mudança manual fica sem registro.
+     */
     ItemEstoque definirDisponivel(ProdutoId produto, int disponivel);
 
     /**

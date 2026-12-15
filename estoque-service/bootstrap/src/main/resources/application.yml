@@ -65,4 +65,4 @@ management:
 mini:
   eventos:
     # Tipos de evento que este serviço publica: os contadores mini_eventos_publicados_total nascem com 0.
-    tipos: estoque.reservado,estoque.indisponivel,estoque.baixado,estoque.liberado
+    tipos: estoque.reservado,estoque.indisponivel,estoque.baixado,estoque.liberado,estoque.ajustado,estoque.disponibilidade-alterada

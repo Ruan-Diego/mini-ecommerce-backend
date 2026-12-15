@@ -89,6 +89,7 @@ class EstoqueIntegracaoTest {
         jdbc.update("DELETE FROM item_reserva");
         jdbc.update("DELETE FROM reserva");
         jdbc.update("DELETE FROM item_estoque");
+        jdbc.update("DELETE FROM ajuste_estoque");
         rabbitAdmin.purgeQueue(FILA_DE_TESTE, false);
         rabbitAdmin.purgeQueue("estoque.pedido", false);
         rabbitAdmin.purgeQueue("estoque.pedido.dlq", false);
@@ -271,6 +272,43 @@ class EstoqueIntegracaoTest {
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
                 assertThat(rabbitAdmin.getQueueInfo("estoque.pedido.dlq").getMessageCount()).isEqualTo(1));
         assertThat(rabbitAdmin.getQueueInfo("estoque.pedido").getMessageCount()).isZero();
+    }
+
+    // ---- histórico e aviso de disponibilidade ----
+
+    @Autowired
+    private com.ruandiego.mini.estoque.application.port.in.AjustarEstoqueUseCase ajustar;
+
+    /** Saldo, histórico e eventos são uma transação só: a perda recusada não deixa rastro em nenhum dos três. */
+    @Test
+    void ajusteGravaSaldoHistoricoEEventosJuntosOuNada() {
+        ajustar.ajustar(produtoA, com.ruandiego.mini.estoque.domain.model.TipoDeAjuste.ENTRADA, 2);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                ajustar.ajustar(produtoA, com.ruandiego.mini.estoque.domain.model.TipoDeAjuste.PERDA, 3));
+
+        assertThat(saldo(produtoA)).containsEntry("disponivel", 2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ajuste_estoque", Integer.class)).isEqualTo(1);
+        assertThat(tiposNaOutbox()).containsExactly("estoque.ajustado", "estoque.disponibilidade-alterada");
+        assertThat(jdbc.queryForObject("SELECT payload FROM outbox WHERE tipo = 'estoque.disponibilidade-alterada'", String.class))
+                .contains("\"produtoId\":\"" + produtoA + "\"", "\"emEstoque\":true", "\"ocorridoEm\":\"");
+    }
+
+    /** Quem já tinha saldo antes do evento existir é anunciado pela migração V2. */
+    @Test
+    void aMigracaoV2AnunciaQuemJaTinhaSaldo() throws Exception {
+        semear(produtoA, 4);
+        semear(produtoB, 0);
+        String script = new String(getClass().getResourceAsStream("/db/migration/V2__historico_de_ajustes.sql")
+                .readAllBytes(), StandardCharsets.UTF_8);
+        jdbc.update(script.substring(script.indexOf("INSERT INTO outbox")).replace(";", ""));
+
+        assertThat(tiposNaOutbox()).containsExactly("estoque.disponibilidade-alterada");
+        com.fasterxml.jackson.databind.JsonNode payload = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(jdbc.queryForObject("SELECT payload FROM outbox", String.class));
+        assertThat(payload.get("produtoId").asText()).isEqualTo(produtoA.toString());
+        assertThat(payload.get("emEstoque").isBoolean()).isTrue();
+        assertThat(payload.get("emEstoque").asBoolean()).isTrue();
+        assertThat(java.time.Instant.parse(payload.get("ocorridoEm").asText())).isNotNull();
     }
 
     // ---- HTTP ----
