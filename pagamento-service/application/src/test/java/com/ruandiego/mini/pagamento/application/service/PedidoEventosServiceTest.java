@@ -2,6 +2,7 @@ package com.ruandiego.mini.pagamento.application.service;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pagamento.application.ServicoIndisponivelException;
+import com.ruandiego.mini.pagamento.application.memoria.ChavesDeIdempotenciaEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.EventosDoGatewayProcessadosEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.GatewayPagamentoEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.MensagensProcessadasEmMemoria;
@@ -41,7 +42,7 @@ class PedidoEventosServiceTest {
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
     private final PedidosCanceladosEmMemoria cancelados = new PedidosCanceladosEmMemoria();
     private final PagamentoService pagamento = new PagamentoService(pagamentos, gateway,
-            new EventosDoGatewayProcessadosEmMemoria(), cancelados, outbox, relogio);
+            new EventosDoGatewayProcessadosEmMemoria(), cancelados, new ChavesDeIdempotenciaEmMemoria(), outbox, relogio);
     private final PedidoEventosService service = new PedidoEventosService(pagamentos, gateway, processadas, cancelados, outbox, relogio);
 
     private final PedidoId pedido = new PedidoId(UUID.randomUUID());

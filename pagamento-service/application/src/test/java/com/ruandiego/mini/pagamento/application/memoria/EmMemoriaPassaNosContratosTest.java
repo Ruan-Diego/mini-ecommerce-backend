@@ -1,10 +1,12 @@
 package com.ruandiego.mini.pagamento.application.memoria;
 
+import com.ruandiego.mini.pagamento.application.contrato.ChavesDeIdempotenciaContrato;
 import com.ruandiego.mini.pagamento.application.contrato.EventosDoGatewayProcessadosContrato;
 import com.ruandiego.mini.pagamento.application.contrato.MensagensProcessadasContrato;
 import com.ruandiego.mini.pagamento.application.contrato.OutboxContrato;
 import com.ruandiego.mini.pagamento.application.contrato.PedidosCanceladosContrato;
 import com.ruandiego.mini.pagamento.application.contrato.PagamentoRepositoryContrato;
+import com.ruandiego.mini.pagamento.application.port.out.ChavesDeIdempotencia;
 import com.ruandiego.mini.pagamento.application.port.out.EventosDoGatewayProcessados;
 import com.ruandiego.mini.pagamento.application.port.out.MensagensProcessadas;
 import com.ruandiego.mini.pagamento.application.port.out.Outbox;
@@ -14,6 +16,15 @@ import com.ruandiego.mini.pagamento.application.port.out.PublicadorEventos;
 
 /** Os adapters em memória passam nos mesmos contratos que os adapters JPA reais. */
 class EmMemoriaPassaNosContratosTest {
+
+    static class Chaves extends ChavesDeIdempotenciaContrato {
+        private final ChavesDeIdempotenciaEmMemoria chaves = new ChavesDeIdempotenciaEmMemoria();
+
+        @Override
+        protected ChavesDeIdempotencia chaves() {
+            return chaves;
+        }
+    }
 
     static class Pagamentos extends PagamentoRepositoryContrato {
         private final PagamentoRepositoryEmMemoria repositorio = new PagamentoRepositoryEmMemoria();

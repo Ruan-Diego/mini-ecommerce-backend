@@ -23,6 +23,7 @@ class MySqlDeTeste {
     /** Apaga pedidos, mensagens tratadas e outbox, na ordem da chave estrangeira. O schema fica. */
     static void limpar(JdbcTemplate jdbc) {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM chave_idempotencia");
         jdbc.update("DELETE FROM mensagens_processadas");
         jdbc.update("DELETE FROM item_pedido");
         jdbc.update("DELETE FROM pedido");

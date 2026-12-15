@@ -58,16 +58,16 @@ public class Pedido extends AggregateRoot {
     /** Cria um pedido sem cupom. */
     public static Pedido criar(long numero, ClienteId clienteId, List<ItemPedido> itens, EnderecoEntrega endereco,
                                Frete frete, Instant agora) {
-        return criar(numero, clienteId, itens, endereco, frete, null, agora);
+        return criar(PedidoId.novo(), numero, clienteId, itens, endereco, frete, null, agora);
     }
 
-    /** Cria um pedido novo. `desconto` é nulo quando não há cupom. Registra {@link PedidoCriado}. */
-    public static Pedido criar(long numero, ClienteId clienteId, List<ItemPedido> itens, EnderecoEntrega endereco,
-                               Frete frete, Desconto desconto, Instant agora) {
+    /** Cria um pedido novo, com a identidade já escolhida por quem chama. `desconto` é nulo quando não há cupom. Registra {@link PedidoCriado}. */
+    public static Pedido criar(PedidoId id, long numero, ClienteId clienteId, List<ItemPedido> itens,
+                               EnderecoEntrega endereco, Frete frete, Desconto desconto, Instant agora) {
         if (itens == null || itens.isEmpty()) {
             throw new RegraDeNegocioException("o pedido precisa de pelo menos um item");
         }
-        Pedido pedido = new Pedido(PedidoId.novo(), numero, clienteId, itens, endereco, frete, desconto,
+        Pedido pedido = new Pedido(id, numero, clienteId, itens, endereco, frete, desconto,
                 StatusPedido.AGUARDANDO_PAGAMENTO,
                 List.of(new MudancaDeStatus(StatusPedido.AGUARDANDO_PAGAMENTO, agora)), agora, agora);
         if (pedido.valorDoDesconto().compareTo(pedido.subtotal()) > 0) {

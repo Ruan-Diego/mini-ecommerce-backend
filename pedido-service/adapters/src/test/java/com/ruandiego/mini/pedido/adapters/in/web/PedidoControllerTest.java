@@ -45,8 +45,12 @@ class PedidoControllerTest {
     @Autowired
     private CupomConsultaEmMemoria cupons;
 
+    @Autowired
+    private com.ruandiego.mini.pedido.application.memoria.ChavesDeIdempotenciaEmMemoria chaves;
+
     @BeforeEach
     void cenario() {
+        chaves.limpar();
         pedidos.limpar();
         outbox.limpar();
         catalogo.limpar();

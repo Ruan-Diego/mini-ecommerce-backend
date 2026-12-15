@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -44,7 +45,9 @@ class PedidoController {
     }
 
     @PostMapping("/pedidos")
-    ResponseEntity<PedidoResposta> criar(Principal principal, @Valid @RequestBody PedidoRequisicao corpo) {
+    ResponseEntity<PedidoResposta> criar(Principal principal,
+                                         @RequestHeader(name = ChaveDeIdempotencia.CABECALHO, required = false) String chave,
+                                         @Valid @RequestBody PedidoRequisicao corpo) {
         EnderecoRequisicao e = corpo.endereco();
         List<ItemSolicitado> itens = corpo.itens().stream()
                 .map(i -> new ItemSolicitado(new ProdutoId(i.produtoId()), i.quantidade(), new Dinheiro(i.precoVisto())))
@@ -54,7 +57,8 @@ class PedidoController {
 
         CupomVisto cupom = corpo.cupom() == null ? null
                 : new CupomVisto(corpo.cupom().codigo(), new Dinheiro(corpo.cupom().descontoVisto()));
-        Pedido pedido = criar.criar(new Comando(cliente(principal), itens, endereco, corpo.freteCodigo(), cupom));
+        Pedido pedido = criar.criar(new Comando(cliente(principal), itens, endereco, corpo.freteCodigo(), cupom,
+                ChaveDeIdempotencia.ler(chave)));
 
         return ResponseEntity.created(URI.create("/pedidos/" + pedido.id())).body(PedidoResposta.de(pedido));
     }

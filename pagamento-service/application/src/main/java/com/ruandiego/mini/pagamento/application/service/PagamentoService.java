@@ -1,12 +1,14 @@
 package com.ruandiego.mini.pagamento.application.service;
 
 import com.ruandiego.mini.pagamento.application.ConflitoException;
+import com.ruandiego.mini.pagamento.application.Impressao;
 import com.ruandiego.mini.pagamento.application.NaoEncontradoException;
 import com.ruandiego.mini.pagamento.application.port.in.ConsultarPagamentosUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.EstornarPagamentoUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.ExpirarPixVencidosUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.IniciarPagamentoUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDoGatewayUseCase;
+import com.ruandiego.mini.pagamento.application.port.out.ChavesDeIdempotencia;
 import com.ruandiego.mini.pagamento.application.port.out.EventosDoGatewayProcessados;
 import com.ruandiego.mini.pagamento.application.port.out.GatewayPagamento;
 import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
@@ -39,16 +41,18 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
     private final GatewayPagamento gateway;
     private final EventosDoGatewayProcessados processados;
     private final PedidosCancelados cancelados;
+    private final ChavesDeIdempotencia chaves;
     private final PublicadorEventos publicador;
     private final Clock relogio;
 
     public PagamentoService(PagamentoRepository pagamentos, GatewayPagamento gateway,
                             EventosDoGatewayProcessados processados, PedidosCancelados cancelados,
-                            PublicadorEventos publicador, Clock relogio) {
+                            ChavesDeIdempotencia chaves, PublicadorEventos publicador, Clock relogio) {
         this.pagamentos = pagamentos;
         this.gateway = gateway;
         this.processados = processados;
         this.cancelados = cancelados;
+        this.chaves = chaves;
         this.publicador = publicador;
         this.relogio = relogio;
     }
@@ -58,13 +62,29 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
         Instant agora = relogio.instant();
         // Valida antes de falar com o gateway: um pedido de 4 parcelas não pode virar cobrança.
         CartaoUsado cartao = cartaoUsado(comando);
+        PagamentoId id = PagamentoId.novo();
+        String chaveNoGateway = id.toString();
+        if (comando.chaveIdempotencia() != null) {
+            // Antes de ler ou cobrar, e na mesma transação: ver ChavesDeIdempotencia. O número do cartão fica fora da
+            // impressão: mesmo resumido, um número de cartão dá para descobrir por tentativa.
+            String impressao = Impressao.de(comando.pedido(), comando.valor(), comando.metodo(), cartao);
+            ChavesDeIdempotencia.Registro dono = chaves.reservar(comando.cliente(), comando.chaveIdempotencia(),
+                    id.valor(), impressao);
+            if (!dono.recurso().equals(id.valor())) {
+                if (!dono.impressao().equals(impressao)) {
+                    throw new RegraDeNegocioException("esta Idempotency-Key já foi usada em outro pagamento");
+                }
+                return obter(comando.cliente(), new PagamentoId(dono.recurso()));
+            }
+            chaveNoGateway = Impressao.de(comando.cliente(), comando.chaveIdempotencia());
+        }
         exigirPedidoAbertoParaPagamento(comando.pedido(), agora);
 
         Pagamento pagamento;
         if (comando.metodo() == MetodoPagamento.CARTAO) {
-            pagamento = Pagamento.cartao(comando.pedido(), comando.cliente(), comando.valor(), cartao, agora);
+            pagamento = Pagamento.cartao(id, comando.pedido(), comando.cliente(), comando.valor(), cartao, agora);
             GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(comando.valor(), comando.numeroCartao(),
-                    cartao.parcelas());
+                    cartao.parcelas(), chaveNoGateway);
             pagamento.vincularTransacao(resultado.transacaoId());
             if (resultado.aprovado()) {
                 pagamento.aprovar(agora);
@@ -72,8 +92,9 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
                 pagamento.recusar(resultado.motivoRecusa(), agora);
             }
         } else {
-            pagamento = Pagamento.pix(comando.pedido(), comando.cliente(), comando.valor(), agora);
-            GatewayPagamento.CobrancaPix cobranca = gateway.gerarPix(comando.valor(), pagamento.pixExpiraEm());
+            pagamento = Pagamento.pix(id, comando.pedido(), comando.cliente(), comando.valor(), agora);
+            GatewayPagamento.CobrancaPix cobranca = gateway.gerarPix(comando.valor(), pagamento.pixExpiraEm(),
+                    chaveNoGateway);
             pagamento.vincularTransacao(cobranca.transacaoId());
             pagamento.definirCodigoPix(cobranca.codigoCopiaECola());
         }

@@ -4,7 +4,7 @@ import com.ruandiego.mini.pagamento.application.ConflitoException;
 import com.ruandiego.mini.pagamento.application.NaoEncontradoException;
 import com.ruandiego.mini.pagamento.application.ServicoIndisponivelException;
 import com.ruandiego.mini.pagamento.domain.RegraDeNegocioException;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,9 +34,9 @@ class TratadorDeErros extends ResponseEntityExceptionHandler {
         return problema(HttpStatus.CONFLICT, "Conflito", e.getMessage());
     }
 
-    /** Outra transação mudou o mesmo pagamento primeiro (@Version). Não é 5xx: basta tentar de novo. */
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ProblemDetail alteracaoSimultanea(OptimisticLockingFailureException e) {
+    /** Outra transação mudou o mesmo pagamento primeiro (@Version), ou as duas se travaram (deadlock). Não é 5xx: basta tentar de novo. */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    ProblemDetail alteracaoSimultanea(ConcurrencyFailureException e) {
         return problema(HttpStatus.CONFLICT, "Conflito", "o pagamento foi alterado ao mesmo tempo; tente de novo");
     }
 

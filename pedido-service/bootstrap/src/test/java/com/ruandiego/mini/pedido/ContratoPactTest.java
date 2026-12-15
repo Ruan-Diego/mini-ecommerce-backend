@@ -178,6 +178,7 @@ class ContratoPactTest {
     /** Cada interação começa do zero; o produto do contrato (R$ 100,00) está sempre no catálogo falso. */
     private void limpar() {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM chave_idempotencia");
         jdbc.update("DELETE FROM item_pedido");
         jdbc.update("DELETE FROM pedido");
         cupons.limpar();

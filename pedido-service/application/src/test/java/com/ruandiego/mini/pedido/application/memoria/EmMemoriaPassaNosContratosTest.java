@@ -1,9 +1,11 @@
 package com.ruandiego.mini.pedido.application.memoria;
 
+import com.ruandiego.mini.pedido.application.contrato.ChavesDeIdempotenciaContrato;
 import com.ruandiego.mini.pedido.application.contrato.MensagensProcessadasContrato;
 import com.ruandiego.mini.pedido.application.contrato.NumeradorDePedidosContrato;
 import com.ruandiego.mini.pedido.application.contrato.OutboxContrato;
 import com.ruandiego.mini.pedido.application.contrato.PedidoRepositoryContrato;
+import com.ruandiego.mini.pedido.application.port.out.ChavesDeIdempotencia;
 import com.ruandiego.mini.pedido.application.port.out.MensagensProcessadas;
 import com.ruandiego.mini.pedido.application.port.out.NumeradorDePedidos;
 import com.ruandiego.mini.pedido.application.port.out.Outbox;
@@ -12,6 +14,15 @@ import com.ruandiego.mini.pedido.application.port.out.PublicadorEventos;
 
 /** Os adapters em memória passam nos mesmos contratos que os adapters JPA reais. */
 class EmMemoriaPassaNosContratosTest {
+
+    static class Chaves extends ChavesDeIdempotenciaContrato {
+        private final ChavesDeIdempotenciaEmMemoria chaves = new ChavesDeIdempotenciaEmMemoria();
+
+        @Override
+        protected ChavesDeIdempotencia chaves() {
+            return chaves;
+        }
+    }
 
     static class Pedidos extends PedidoRepositoryContrato {
         private final PedidoRepositoryEmMemoria repositorio = new PedidoRepositoryEmMemoria();

@@ -5,6 +5,7 @@ import com.ruandiego.mini.pedido.application.ConflitoException;
 import com.ruandiego.mini.pedido.application.NaoEncontradoException;
 import com.ruandiego.mini.pedido.application.memoria.CalculadoraFreteEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CatalogoConsultaEmMemoria;
+import com.ruandiego.mini.pedido.application.memoria.ChavesDeIdempotenciaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.NumeradorDePedidosEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
@@ -46,7 +47,7 @@ class PedidoServiceTest {
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
     private final CupomConsultaEmMemoria cupons = new CupomConsultaEmMemoria();
     private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(), catalogo, cupons,
-            new NumeradorDePedidosEmMemoria(), outbox, Clock.fixed(AGORA, ZoneOffset.UTC));
+            new NumeradorDePedidosEmMemoria(), new ChavesDeIdempotenciaEmMemoria(), outbox, Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private final ProdutoId teclado = new ProdutoId(UUID.randomUUID());
     private final ProdutoId mouse = new ProdutoId(UUID.randomUUID());
@@ -90,6 +91,38 @@ class PedidoServiceTest {
 
         assertThat(primeiro.numero()).isEqualTo(10_001);
         assertThat(segundo.numero()).isEqualTo(10_002);
+    }
+
+    private Comando comChave(ClienteId cliente, String chave, int quantidade) {
+        return new Comando(cliente, List.of(item(teclado, quantidade, "200.00")), endereco(), "padrao", null, chave);
+    }
+
+    @Test
+    void repetirComAMesmaChaveDevolveOMesmoPedidoSemCriarOutro() {
+        Pedido primeiro = service.criar(comChave(ANA, "chave-1", 1));
+        // O preço mudou entre as duas tentativas: a repetição não revalida nada, o pedido já existe.
+        catalogo.cadastrar(new CatalogoConsulta.Produto(teclado, "Teclado", Dinheiro.de("999.00")));
+        Pedido repetido = service.criar(comChave(ANA, "chave-1", 1));
+
+        assertThat(repetido.id()).isEqualTo(primeiro.id());
+        assertThat(pedidos.listarPorCliente(ANA)).hasSize(1);
+        assertThat(outbox.tiposGravados()).containsExactly("pedido.criado");
+    }
+
+    @Test
+    void aMesmaChaveComOutraCompraEhRecusadaEDeOutroClienteEhOutroPedido() {
+        Pedido daAna = service.criar(comChave(ANA, "chave-1", 1));
+
+        assertThatThrownBy(() -> service.criar(comChave(ANA, "chave-1", 2))).isInstanceOf(RegraDeNegocioException.class);
+        assertThat(service.criar(comChave(BETO, "chave-1", 1)).id()).isNotEqualTo(daAna.id());
+    }
+
+    @Test
+    void semChaveCadaRequisicaoCriaUmPedido() {
+        service.criar(comChave(ANA, null, 1));
+        service.criar(comChave(ANA, null, 1));
+
+        assertThat(pedidos.listarPorCliente(ANA)).hasSize(2);
     }
 
     @Test
@@ -147,7 +180,7 @@ class PedidoServiceTest {
 
     private Comando comCupom(String codigo, String descontoVisto) {
         return new Comando(ANA, List.of(item(teclado, 1, "200.00")), endereco(), "padrao",
-                new CupomVisto(codigo, Dinheiro.de(descontoVisto)));
+                new CupomVisto(codigo, Dinheiro.de(descontoVisto)), null);
     }
 
     @Test

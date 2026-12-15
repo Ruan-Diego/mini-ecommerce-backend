@@ -2,6 +2,7 @@ package com.ruandiego.mini.pedido.application.service;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.application.ConflitoException;
+import com.ruandiego.mini.pedido.application.Impressao;
 import com.ruandiego.mini.pedido.application.NaoEncontradoException;
 import com.ruandiego.mini.pedido.application.port.in.CancelarPedidoUseCase;
 import com.ruandiego.mini.pedido.application.port.in.ConsultarPedidosUseCase;
@@ -10,6 +11,7 @@ import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase;
 import com.ruandiego.mini.pedido.application.port.in.ExpirarPedidosSemPagamentoUseCase;
 import com.ruandiego.mini.pedido.application.port.out.CalculadoraFrete;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
+import com.ruandiego.mini.pedido.application.port.out.ChavesDeIdempotencia;
 import com.ruandiego.mini.pedido.application.port.out.CupomConsulta;
 import com.ruandiego.mini.pedido.application.port.out.NumeradorDePedidos;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository;
@@ -49,23 +51,38 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
     private final CatalogoConsulta catalogo;
     private final CupomConsulta cupons;
     private final NumeradorDePedidos numerador;
+    private final ChavesDeIdempotencia chaves;
     private final PublicadorEventos publicador;
     private final Clock relogio;
 
     public PedidoService(PedidoRepository pedidos, CalculadoraFrete calculadoraFrete, CatalogoConsulta catalogo,
-                         CupomConsulta cupons, NumeradorDePedidos numerador, PublicadorEventos publicador,
-                         Clock relogio) {
+                         CupomConsulta cupons, NumeradorDePedidos numerador, ChavesDeIdempotencia chaves,
+                         PublicadorEventos publicador, Clock relogio) {
         this.pedidos = pedidos;
         this.calculadoraFrete = calculadoraFrete;
         this.catalogo = catalogo;
         this.cupons = cupons;
         this.numerador = numerador;
+        this.chaves = chaves;
         this.publicador = publicador;
         this.relogio = relogio;
     }
 
     @Override
     public Pedido criar(Comando comando) {
+        PedidoId id = PedidoId.novo();
+        if (comando.chaveIdempotencia() != null) {
+            // Antes de tudo, e na mesma transação: ver ChavesDeIdempotencia.
+            String impressao = Impressao.de(comando.itens(), comando.endereco(), comando.freteCodigo(), comando.cupom());
+            ChavesDeIdempotencia.Registro dono = chaves.reservar(comando.cliente(), comando.chaveIdempotencia(),
+                    id.valor(), impressao);
+            if (!dono.recurso().equals(id.valor())) {
+                if (!dono.impressao().equals(impressao)) {
+                    throw new RegraDeNegocioException("esta Idempotency-Key já foi usada em outra compra");
+                }
+                return buscarDoCliente(comando.cliente(), new PedidoId(dono.recurso()));
+            }
+        }
         if (comando.itens() == null || comando.itens().isEmpty()) {
             throw new RegraDeNegocioException("o pedido precisa de pelo menos um item");
         }
@@ -74,8 +91,8 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
         Frete frete = escolherFrete(comando.endereco().cep(), subtotal, comando.freteCodigo());
 
         Desconto desconto = conferirCupom(comando.cupom(), subtotal);
-        Pedido pedido = Pedido.criar(numerador.proximo(), comando.cliente(), itens, comando.endereco(), frete, desconto,
-                relogio.instant());
+        Pedido pedido = Pedido.criar(id, numerador.proximo(), comando.cliente(), itens, comando.endereco(), frete,
+                desconto, relogio.instant());
         pedidos.salvar(pedido);
         registrarEventos(pedido);
         return pedido;

@@ -24,14 +24,14 @@ public abstract class PagamentoRepositoryContrato {
     protected abstract PagamentoRepository pagamentos();
 
     private static Pagamento cartao(PedidoId pedido, Instant criadoEm, String transacao) {
-        Pagamento pagamento = Pagamento.cartao(pedido, new ClienteId("ana"), Dinheiro.de("219.90"),
+        Pagamento pagamento = Pagamento.cartao(PagamentoId.novo(), pedido, new ClienteId("ana"), Dinheiro.de("219.90"),
                 new CartaoUsado("1112", 3), criadoEm);
         pagamento.vincularTransacao(transacao);
         return pagamento;
     }
 
     private static Pagamento pix(PedidoId pedido, Instant criadoEm, String transacao) {
-        Pagamento pagamento = Pagamento.pix(pedido, new ClienteId("ana"), Dinheiro.de("50.00"), criadoEm);
+        Pagamento pagamento = Pagamento.pix(PagamentoId.novo(), pedido, new ClienteId("ana"), Dinheiro.de("50.00"), criadoEm);
         pagamento.vincularTransacao(transacao);
         pagamento.definirCodigoPix("00020126FAKE" + transacao);
         return pagamento;
