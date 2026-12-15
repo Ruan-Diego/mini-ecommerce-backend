@@ -229,6 +229,19 @@ class PedidoControllerTest {
     }
 
     @Test
+    void cotacaoAceitaOsItensDaCompra() throws Exception {
+        mvc.perform(get("/fretes/cotacao").param("cep", "01310100").param("subtotal", "400.00")
+                        .param("itens", TECLADO + ":2," + java.util.UUID.randomUUID() + ":1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
+        for (String torto : new String[]{"abc:1", TECLADO + ":dois", TECLADO.toString(), TECLADO + ":1:2"}) {
+            mvc.perform(get("/fretes/cotacao").param("cep", "01310100").param("subtotal", "1").param("itens", torto))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/fretes/cotacao").param("cep", "01310100").param("subtotal", "1").param("itens", TECLADO + ":0"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
     void cotacaoComCepInvalidoEh422ESemParametroEh400() throws Exception {
         mvc.perform(get("/fretes/cotacao").param("cep", "1").param("subtotal", "100"))
                 .andExpect(status().isUnprocessableEntity());

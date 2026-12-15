@@ -192,6 +192,30 @@ class AdminProdutosControllerTest {
     }
 
     @Test
+    void medidasEntramSaemEAparecemNaVitrineComErroNoCampoCerto() throws Exception {
+        cadastrar("ESF-CHROME", "Esfera Chrome", "289.00");
+        Produto chrome = produtos.buscarPorSlug(new Slug("esfera-chrome")).orElseThrow();
+        String modelo = """
+                {"nome":"Esfera Chrome","preco":289.00,"categoriaId":"%s"%s}""";
+
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(),
+                ",\"medidas\":{\"alturaCm\":14,\"larguraCm\":15,\"comprimentoCm\":16,\"pesoGramas\":1200}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/admin/produtos"))
+                .andExpect(jsonPath("$.itens[0].medidas.alturaCm").value(14))
+                .andExpect(jsonPath("$.itens[0].medidas.pesoGramas").value(1200));
+
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(),
+                ",\"medidas\":{\"alturaCm\":0,\"larguraCm\":15,\"comprimentoCm\":16,\"pesoGramas\":1200}"))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.campo").value("medidas"));
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(), ",\"medidas\":{\"alturaCm\":10}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("medidas"));
+
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(), "")).andExpect(status().isNoContent());
+        mvc.perform(get("/admin/produtos")).andExpect(jsonPath("$.itens[0].medidas").doesNotExist());
+    }
+
+    @Test
     void listaPorIdsTrazSoOsPedidos() throws Exception {
         cadastrar("ESF-CHROME", "Esfera Chrome", "289.00");
         cadastrar("ESF-LIME", "Esfera Lime", "199.00");

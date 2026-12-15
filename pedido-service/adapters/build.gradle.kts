@@ -15,6 +15,7 @@ dependencies {
     runtimeOnly("com.mysql:mysql-connector-j")
     // Retry do frete (FreteComFallback). Só o módulo de retry, sem o starter do Spring.
     implementation("io.github.resilience4j:resilience4j-retry:2.2.0")
+    implementation("io.github.resilience4j:resilience4j-circuitbreaker:2.2.0")
     // Relay da outbox: publica os eventos no RabbitMQ.
     implementation("org.springframework.boot:spring-boot-starter-amqp")
     // Só a API do OpenTelemetry (o Java agent, quando presente, fornece a implementação) e o Micrometer das métricas.

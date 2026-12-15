@@ -6,6 +6,8 @@ import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.application.ServicoIndisponivelException;
 import com.ruandiego.mini.pedido.application.port.out.CalculadoraFrete;
 import com.ruandiego.mini.pedido.domain.model.Frete;
+import com.ruandiego.mini.pedido.domain.model.Medidas;
+import com.ruandiego.mini.pedido.domain.model.Volume;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -21,8 +23,8 @@ import java.util.Map;
  * Não é um bean por si só: {@link FreteConfig} o monta com timeout, retry e fallback quando
  * `frete.provedor=melhorenvio`.
  *
- * Como o port só recebe CEP e subtotal, o pacote é um tamanho padrão configurável (a dimensão real dos produtos
- * não existe no catálogo ainda) e o valor declarado é o subtotal. O código da opção é `me-<id do serviço>`, estável
+ * Cada produto vai com o próprio tamanho, peso e valor declarado (`products`), e é o Melhor Envio que decide como
+ * juntá-los em caixas. Produto sem medidas no catálogo usa o tamanho padrão configurado. O código da opção é `me-<id do serviço>`, estável
  * entre a cotação e a criação do pedido (que cota de novo e confere o código).
  *
  * Qualquer falha (rede, timeout, 4xx/5xx, resposta sem opção utilizável) vira ServicoIndisponivelException, que o
@@ -30,14 +32,11 @@ import java.util.Map;
  */
 public class MelhorEnvioAdapter implements CalculadoraFrete {
 
-    public record Pacote(int alturaCm, int larguraCm, int comprimentoCm, BigDecimal pesoKg) {
-    }
-
     private final RestClient http;
     private final String cepOrigem;
-    private final Pacote pacote;
+    private final Medidas medidasPadrao;
 
-    public MelhorEnvioAdapter(String urlBase, String token, String userAgent, String cepOrigem, Pacote pacote,
+    public MelhorEnvioAdapter(String urlBase, String token, String userAgent, String cepOrigem, Medidas medidasPadrao,
                               Duration timeoutDeConexao, Duration timeoutDeLeitura) {
         SimpleClientHttpRequestFactory fabrica = new SimpleClientHttpRequestFactory();
         fabrica.setConnectTimeout((int) timeoutDeConexao.toMillis());
@@ -49,11 +48,11 @@ public class MelhorEnvioAdapter implements CalculadoraFrete {
                 .defaultHeader("User-Agent", userAgent)
                 .build();
         this.cepOrigem = cepOrigem;
-        this.pacote = pacote;
+        this.medidasPadrao = medidasPadrao;
     }
 
     @Override
-    public List<Frete> cotar(String cep, Dinheiro subtotal) {
+    public List<Frete> cotar(String cep, Dinheiro subtotal, List<Volume> volumes) {
         List<OpcaoMe> opcoes;
         try {
             opcoes = http.post().uri("/api/v2/me/shipment/calculate")
@@ -61,12 +60,8 @@ public class MelhorEnvioAdapter implements CalculadoraFrete {
                     .body(Map.of(
                             "from", Map.of("postal_code", cepOrigem),
                             "to", Map.of("postal_code", cep),
-                            "package", Map.of(
-                                    "height", pacote.alturaCm(),
-                                    "width", pacote.larguraCm(),
-                                    "length", pacote.comprimentoCm(),
-                                    "weight", pacote.pesoKg()),
-                            "options", Map.of("insurance_value", subtotal.valor(), "receipt", false, "own_hand", false)))
+                            "products", produtos(subtotal, volumes),
+                            "options", Map.of("receipt", false, "own_hand", false)))
                     .retrieve().body(new org.springframework.core.ParameterizedTypeReference<List<OpcaoMe>>() {
                     });
         } catch (RestClientException e) {
@@ -79,9 +74,23 @@ public class MelhorEnvioAdapter implements CalculadoraFrete {
                         new Dinheiro(o.preco()), Math.max(1, o.prazoDias() == null ? 1 : o.prazoDias())))
                 .toList();
         if (fretes.isEmpty()) {
-            throw new ServicoIndisponivelException("Melhor Envio não devolveu opção de frete para o CEP", null);
+            throw new SemOpcaoDeFreteException("Melhor Envio não devolveu opção de frete para o CEP");
         }
         return fretes;
+    }
+
+    private List<Map<String, Object>> produtos(Dinheiro subtotal, List<Volume> volumes) {
+        if (volumes.isEmpty()) {
+            return List.of(produto("pacote", 1, subtotal, medidasPadrao));
+        }
+        return volumes.stream().map(v -> produto(v.produtoId().toString(), v.quantidade(), v.valorUnitario(),
+                v.medidas().orElse(medidasPadrao))).toList();
+    }
+
+    private static Map<String, Object> produto(String id, int quantidade, Dinheiro valorUnitario, Medidas m) {
+        return Map.of("id", id, "quantity", quantidade, "insurance_value", valorUnitario.valor(),
+                "height", m.alturaCm(), "width", m.larguraCm(), "length", m.comprimentoCm(),
+                "weight", BigDecimal.valueOf(m.pesoGramas(), 3)); // gramas -> quilos
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -21,14 +21,16 @@ final class CatalogoMapper {
     static ProdutoJpa paraJpa(Produto p) {
         return new ProdutoJpa(p.id().toString(), p.sku().valor(), p.nome(), p.slug().valor(), p.descricao(),
                 p.preco().valor(), p.categoriaId().toString(), p.ativo(),
-                p.imagens().stream().map(i -> new ImagemProdutoJpa(i.url(), i.textoAlternativo())).toList());
+                p.imagens().stream().map(i -> new ImagemProdutoJpa(i.url(), i.textoAlternativo())).toList(),
+                MedidasJpa.de(p.medidas().orElse(null)));
     }
 
     static Produto paraDominio(ProdutoJpa j) {
         return Produto.reconstituir(ProdutoId.de(j.getId()), new Sku(j.getSku()), j.getNome(), new Slug(j.getSlug()),
                 j.getDescricao(), new Dinheiro(j.getPreco()),
                 j.getImagens().stream().map(i -> new Imagem(i.getUrl(), i.getTextoAlternativo())).toList(),
-                CategoriaId.de(j.getCategoriaId()), j.isAtivo());
+                CategoriaId.de(j.getCategoriaId()), j.isAtivo(),
+                j.getMedidas() == null ? null : j.getMedidas().paraDominio());
     }
 
     static CategoriaJpa paraJpa(Categoria c) {

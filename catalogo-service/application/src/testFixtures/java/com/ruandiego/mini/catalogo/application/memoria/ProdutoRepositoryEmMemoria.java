@@ -120,6 +120,6 @@ public class ProdutoRepositoryEmMemoria implements ProdutoRepository {
 
     private static Produto copiar(Produto p) {
         return Produto.reconstituir(p.id(), p.sku(), p.nome(), p.slug(), p.descricao(), p.preco(), p.imagens(),
-                p.categoriaId(), p.ativo());
+                p.categoriaId(), p.ativo(), p.medidas().orElse(null));
     }
 }

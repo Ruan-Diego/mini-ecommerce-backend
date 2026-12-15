@@ -24,6 +24,7 @@ import com.ruandiego.mini.pedido.domain.model.ItemPedido;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
+import com.ruandiego.mini.pedido.domain.model.Volume;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Implementa os use cases do pedido. Não conhece Spring nem HTTP: orquestra domínio e ports. A transação
@@ -86,9 +88,11 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
         if (comando.itens() == null || comando.itens().isEmpty()) {
             throw new RegraDeNegocioException("o pedido precisa de pelo menos um item");
         }
-        List<ItemPedido> itens = congelarItens(comando.itens());
+        List<ItemCongelado> congelados = congelarItens(comando.itens());
+        List<ItemPedido> itens = congelados.stream().map(ItemCongelado::item).toList();
         Dinheiro subtotal = itens.stream().map(ItemPedido::subtotal).reduce(Dinheiro.ZERO, Dinheiro::somar);
-        Frete frete = escolherFrete(comando.endereco().cep(), subtotal, comando.freteCodigo());
+        Frete frete = escolherFrete(comando.endereco().cep(), subtotal,
+                congelados.stream().map(ItemCongelado::volume).toList(), comando.freteCodigo());
 
         Desconto desconto = conferirCupom(comando.cupom(), subtotal);
         Pedido pedido = Pedido.criar(id, numerador.proximo(), comando.cliente(), itens, comando.endereco(), frete,
@@ -118,25 +122,54 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
     }
 
     @Override
-    public List<Frete> cotar(String cep, Dinheiro subtotal) {
+    public List<Frete> cotar(String cep, Dinheiro subtotal, List<Item> itens) {
         String digitos = cep == null ? "" : cep.replaceAll("[^0-9]", "");
         if (digitos.length() != 8) {
             throw new RegraDeNegocioException("CEP deve ter 8 dígitos");
         }
-        return calculadoraFrete.cotar(digitos, subtotal);
+        return calculadoraFrete.cotar(digitos, subtotal, volumes(itens));
+    }
+
+    /**
+     * Produto que o catálogo não conhece fica de fora: quem recusa a compra é a criação do pedido. A cotação só
+     * precisa chegar ao mesmo frete que ela.
+     */
+    private List<Volume> volumes(List<Item> itens) {
+        Map<ProdutoId, Integer> quantidades = new LinkedHashMap<>();
+        for (Item item : itens) {
+            if (item.quantidade() < 1) {
+                throw new RegraDeNegocioException("a quantidade de cada item deve ser de 1 em diante");
+            }
+            quantidades.merge(item.produtoId(), item.quantidade(), Integer::sum);
+        }
+        if (quantidades.size() > MAXIMO_DE_PRODUTOS) {
+            throw new RegraDeNegocioException("cote o frete de até " + MAXIMO_DE_PRODUTOS + " produtos por vez");
+        }
+        List<Volume> volumes = new ArrayList<>();
+        quantidades.forEach((id, quantidade) ->
+                catalogo.buscar(id).ifPresent(produto -> volumes.add(volume(produto, quantidade))));
+        return volumes;
+    }
+
+    private static Volume volume(CatalogoConsulta.Produto produto, int quantidade) {
+        return new Volume(produto.id(), quantidade, produto.preco(), Optional.ofNullable(produto.medidas()));
+    }
+
+    /** O item do pedido (o que se grava) e o volume dele (o que só interessa ao frete). */
+    private record ItemCongelado(ItemPedido item, Volume volume) {
     }
 
     /**
      * Lê nome e preço do catálogo (nunca do navegador) e confere o preço que o cliente viu. Itens repetidos
      * são somados, para a regra de 1 a 10 unidades valer por produto.
      */
-    private List<ItemPedido> congelarItens(List<ItemSolicitado> solicitados) {
+    private List<ItemCongelado> congelarItens(List<ItemSolicitado> solicitados) {
         Map<ProdutoId, ItemSolicitado> somados = new LinkedHashMap<>();
         for (ItemSolicitado item : solicitados) {
             somados.merge(item.produtoId(), item, (a, b) ->
                     new ItemSolicitado(a.produtoId(), a.quantidade() + b.quantidade(), a.precoVisto()));
         }
-        List<ItemPedido> itens = new ArrayList<>();
+        List<ItemCongelado> itens = new ArrayList<>();
         for (ItemSolicitado item : somados.values()) {
             CatalogoConsulta.Produto produto = catalogo.buscar(item.produtoId())
                     .orElseThrow(() -> new NaoEncontradoException(
@@ -145,7 +178,9 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
                 throw new ConflitoException("o preço de \"" + produto.nome() + "\" mudou de "
                         + item.precoVisto() + " para " + produto.preco() + "; revise o carrinho");
             }
-            itens.add(new ItemPedido(produto.id(), produto.nome(), produto.preco(), item.quantidade()));
+            itens.add(new ItemCongelado(
+                    new ItemPedido(produto.id(), produto.nome(), produto.preco(), item.quantidade()),
+                    volume(produto, item.quantidade())));
         }
         return itens;
     }
@@ -183,8 +218,8 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
         return new Desconto(visto.codigo(), atual);
     }
 
-    private Frete escolherFrete(String cep, Dinheiro subtotal, String codigo) {
-        return calculadoraFrete.cotar(cep, subtotal).stream()
+    private Frete escolherFrete(String cep, Dinheiro subtotal, List<Volume> volumes, String codigo) {
+        return calculadoraFrete.cotar(cep, subtotal, volumes).stream()
                 .filter(opcao -> opcao.codigo().equals(codigo))
                 .findFirst()
                 .orElseThrow(() -> new RegraDeNegocioException("opção de frete inválida para este CEP: " + codigo));

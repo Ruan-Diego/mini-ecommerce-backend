@@ -54,6 +54,18 @@ frete:
     timeout-leitura-ms: 3000
     tentativas: 3
     espera-entre-tentativas-ms: 300
+    # Tamanho usado para o produto que ainda não tem medidas no catálogo.
+    pacote:
+      altura-cm: 10
+      largura-cm: 20
+      comprimento-cm: 30
+      peso-gramas: 1000
+    # Circuit breaker: com metade das últimas `janela` tentativas falhando, para de chamar por `tempo-aberto-ms` e vai
+    # direto para o frete fixo; depois deixa passar `chamadas-teste` para ver se voltou.
+    circuito:
+      janela: 10
+      tempo-aberto-ms: 30000
+      chamadas-teste: 2
 
 pedido:
   # API do catalogo-service, de onde vêm nome e preço dos produtos.

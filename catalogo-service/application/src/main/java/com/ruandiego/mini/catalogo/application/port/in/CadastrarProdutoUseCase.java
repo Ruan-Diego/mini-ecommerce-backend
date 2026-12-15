@@ -2,6 +2,7 @@ package com.ruandiego.mini.catalogo.application.port.in;
 
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
+import com.ruandiego.mini.catalogo.domain.model.Medidas;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
 import com.ruandiego.mini.catalogo.domain.model.Sku;
 import com.ruandiego.mini.catalogo.domain.model.Slug;
@@ -18,8 +19,13 @@ public interface CadastrarProdutoUseCase {
      */
     ProdutoId cadastrar(Comando comando);
 
-    /** slug nulo = gerado a partir do nome. */
+    /** slug nulo = gerado a partir do nome; medidas nulas = ainda não informadas. */
     record Comando(Sku sku, String nome, Slug slug, String descricao, Dinheiro preco, List<Imagem> imagens,
-                   CategoriaId categoriaId) {
+                   CategoriaId categoriaId, Medidas medidas) {
+
+        public Comando(Sku sku, String nome, Slug slug, String descricao, Dinheiro preco, List<Imagem> imagens,
+                       CategoriaId categoriaId) {
+            this(sku, nome, slug, descricao, preco, imagens, categoriaId, null);
+        }
     }
 }
