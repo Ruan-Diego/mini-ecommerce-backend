@@ -20,12 +20,13 @@ class MySqlDeTeste {
         return new MySQLContainer<>("mysql:8.4");
     }
 
-    /** Apaga reservas, saldos, mensagens tratadas e outbox. O schema fica. */
+    /** Apaga reservas, saldos, ajustes, mensagens tratadas e outbox. O schema fica. */
     static void limpar(JdbcTemplate jdbc) {
         jdbc.update("DELETE FROM outbox");
         jdbc.update("DELETE FROM mensagens_processadas");
         jdbc.update("DELETE FROM item_reserva");
         jdbc.update("DELETE FROM reserva");
         jdbc.update("DELETE FROM item_estoque");
+        jdbc.update("DELETE FROM ajuste_estoque");
     }
 }

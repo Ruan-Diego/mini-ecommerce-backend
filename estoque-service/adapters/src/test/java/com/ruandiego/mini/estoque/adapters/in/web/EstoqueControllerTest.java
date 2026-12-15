@@ -1,5 +1,6 @@
 package com.ruandiego.mini.estoque.adapters.in.web;
 
+import com.ruandiego.mini.estoque.application.memoria.HistoricoDeAjustesEmMemoria;
 import com.ruandiego.mini.estoque.application.memoria.ItemEstoqueRepositoryEmMemoria;
 import com.ruandiego.mini.estoque.application.memoria.MensagensProcessadasEmMemoria;
 import com.ruandiego.mini.estoque.application.memoria.OutboxEmMemoria;
@@ -41,8 +42,8 @@ class EstoqueControllerTest {
 
         @Bean
         EstoqueService estoqueService(ItemEstoqueRepositoryEmMemoria itens) {
-            return new EstoqueService(itens, new ReservaRepositoryEmMemoria(), new MensagensProcessadasEmMemoria(),
-                    new OutboxEmMemoria(), Clock.systemUTC());
+            return new EstoqueService(itens, new ReservaRepositoryEmMemoria(), new HistoricoDeAjustesEmMemoria(),
+                    new MensagensProcessadasEmMemoria(), new OutboxEmMemoria(), Clock.systemUTC());
         }
     }
 
@@ -111,7 +112,44 @@ class EstoqueControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void consultaEmLoteDevolveSoQuemTemEstoqueCadastrado() throws Exception {
+        itens.salvar(ItemEstoque.reconstituir(ProdutoId.de(produto), 3, 1));
+
+        mvc.perform(get("/estoque").param("ids", produto + "," + UUID.randomUUID()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].produtoId").value(produto))
+                .andExpect(jsonPath("$[0].emEstoque").value(true))
+                .andExpect(jsonPath("$[0].estoqueBaixo").value(true));
+        mvc.perform(get("/estoque").param("ids", "")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/estoque").param("ids", "abc")).andExpect(status().isBadRequest());
+        mvc.perform(get("/estoque")).andExpect(status().isBadRequest());
+        String muitos = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(101).toList());
+        mvc.perform(get("/estoque").param("ids", muitos)).andExpect(status().isUnprocessableEntity());
+    }
+
     // ---- admin ----
+
+    @Test
+    void historicoMostraOMotivoDoMaisNovoParaOMaisAntigo() throws Exception {
+        ajustar("ENTRADA", 10).andExpect(status().isOk());
+        ajustar("PERDA", 4).andExpect(status().isOk());
+
+        mvc.perform(get("/admin/estoque/" + produto + "/ajustes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].tipo").value("PERDA"))
+                .andExpect(jsonPath("$[0].quantidade").value(4))
+                .andExpect(jsonPath("$[0].disponivelAntes").value(10))
+                .andExpect(jsonPath("$[0].disponivelDepois").value(6))
+                .andExpect(jsonPath("$[0].em").isNotEmpty());
+        mvc.perform(get("/admin/estoque/" + produto + "/ajustes").param("limite", "1"))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/admin/estoque/" + produto + "/ajustes").param("limite", "0"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/admin/estoque/nao-e-uuid/ajustes")).andExpect(status().isBadRequest());
+    }
 
     @Test
     void listaOEstoqueBaixoDoMenorSaldoParaOMaior() throws Exception {

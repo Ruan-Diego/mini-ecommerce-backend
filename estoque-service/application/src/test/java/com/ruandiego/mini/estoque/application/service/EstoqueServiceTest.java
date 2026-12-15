@@ -1,6 +1,7 @@
 package com.ruandiego.mini.estoque.application.service;
 
 import com.ruandiego.mini.estoque.application.NaoEncontradoException;
+import com.ruandiego.mini.estoque.application.memoria.HistoricoDeAjustesEmMemoria;
 import com.ruandiego.mini.estoque.application.memoria.ItemEstoqueRepositoryEmMemoria;
 import com.ruandiego.mini.estoque.application.memoria.MensagensProcessadasEmMemoria;
 import com.ruandiego.mini.estoque.application.memoria.OutboxEmMemoria;
@@ -10,6 +11,7 @@ import com.ruandiego.mini.estoque.application.port.in.ProcessarEventoDePedidoUse
 import com.ruandiego.mini.estoque.application.port.in.ProcessarEventoDePedidoUseCase.PedidoPago;
 import com.ruandiego.mini.estoque.application.port.out.Outbox;
 import com.ruandiego.mini.estoque.domain.RegraDeNegocioException;
+import com.ruandiego.mini.estoque.domain.model.Ajuste;
 import com.ruandiego.mini.estoque.domain.model.ItemEstoque;
 import com.ruandiego.mini.estoque.domain.model.ItemReservado;
 import com.ruandiego.mini.estoque.domain.model.PedidoId;
@@ -38,7 +40,8 @@ class EstoqueServiceTest {
     private final ReservaRepositoryEmMemoria reservas = new ReservaRepositoryEmMemoria();
     private final MensagensProcessadasEmMemoria processadas = new MensagensProcessadasEmMemoria();
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
-    private final EstoqueService service = new EstoqueService(itens, reservas, processadas, outbox,
+    private final HistoricoDeAjustesEmMemoria historico = new HistoricoDeAjustesEmMemoria();
+    private final EstoqueService service = new EstoqueService(itens, reservas, historico, processadas, outbox,
             Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private static PedidoId novoPedido() {
@@ -268,6 +271,50 @@ class EstoqueServiceTest {
                 p -> assertThat(p).contains("ajuste=ENTRADA", "disponivelAntes=10", "disponivelDepois=15"),
                 p -> assertThat(p).contains("ajuste=PERDA", "disponivelAntes=15", "disponivelDepois=12"),
                 p -> assertThat(p).contains("ajuste=CORRECAO", "disponivelAntes=12", "disponivelDepois=20"));
+    }
+
+    @Test
+    void oHistoricoGuardaTodoAjusteManualInclusiveODefinirDisponivel() {
+        itens.salvar(ItemEstoque.novo(A, 10));
+
+        service.ajustar(A, TipoDeAjuste.PERDA, 3);
+        service.definirDisponivel(A, 20);
+
+        assertThat(service.historicoDeAjustes(A, 10)).containsExactly(
+                new Ajuste(A, TipoDeAjuste.CORRECAO, 20, 7, 20, AGORA),
+                new Ajuste(A, TipoDeAjuste.PERDA, 3, 10, 7, AGORA));
+        assertThat(service.historicoDeAjustes(B, 10)).isEmpty();
+        assertThatThrownBy(() -> service.historicoDeAjustes(A, 0)).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> service.historicoDeAjustes(A, 101)).isInstanceOf(RegraDeNegocioException.class);
+    }
+
+    @Test
+    void consultaVariosDeUmaVezIgnoraQuemNaoTemEstoqueELimitaOTamanho() {
+        itens.salvar(ItemEstoque.novo(A, 7));
+
+        assertThat(service.consultarVarios(List.of(A, B, A))).extracting(ItemEstoque::produtoId).containsExactly(A);
+        assertThat(service.consultarVarios(List.of())).isEmpty();
+        List<ProdutoId> muitos = java.util.stream.Stream.generate(() -> new ProdutoId(UUID.randomUUID())).limit(101).toList();
+        assertThatThrownBy(() -> service.consultarVarios(muitos)).isInstanceOf(RegraDeNegocioException.class);
+    }
+
+    /** O catálogo filtra "Só disponíveis" com este evento: ele sai só quando a resposta muda, não a cada venda. */
+    @Test
+    void avisaSoQuandoOProdutoEsgotaOuVoltaAoEstoque() {
+        service.ajustar(A, TipoDeAjuste.ENTRADA, 3);
+        PedidoId primeiro = novoPedido();
+        service.criado(criado(primeiro, new ItemReservado(A, 1)));
+        PedidoId ultimo = novoPedido();
+        service.criado(criado(ultimo, new ItemReservado(A, 2)));
+        service.cancelado(new PedidoCancelado(UUID.randomUUID(), ultimo));
+        service.ajustar(A, TipoDeAjuste.PERDA, 2);
+
+        assertThat(outbox.pendentes(100)).filteredOn(m -> m.tipo().equals("estoque.disponibilidade-alterada"))
+                .extracting(Outbox.Mensagem::payload).satisfiesExactly(
+                        p -> assertThat(p).contains(A.toString(), "emEstoque=true"), // chegou mercadoria
+                        p -> assertThat(p).contains("emEstoque=false"), // o segundo pedido levou as últimas
+                        p -> assertThat(p).contains("emEstoque=true"), // cancelado: voltaram
+                        p -> assertThat(p).contains("emEstoque=false")); // perdidas
     }
 
     @Test

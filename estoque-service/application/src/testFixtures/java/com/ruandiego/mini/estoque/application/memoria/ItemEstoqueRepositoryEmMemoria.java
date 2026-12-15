@@ -24,6 +24,11 @@ public class ItemEstoqueRepositoryEmMemoria implements ItemEstoqueRepository {
     }
 
     @Override
+    public List<ItemEstoque> buscarTodos(Collection<ProdutoId> produtos) {
+        return buscarComTrava(produtos);
+    }
+
+    @Override
     public List<ItemEstoque> buscarComTrava(Collection<ProdutoId> produtos) {
         return produtos.stream().distinct().sorted()
                 .map(itens::get)

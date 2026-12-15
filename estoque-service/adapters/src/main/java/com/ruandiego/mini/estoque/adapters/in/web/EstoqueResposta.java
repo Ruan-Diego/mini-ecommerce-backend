@@ -7,6 +7,6 @@ record EstoqueResposta(String produtoId, int disponivel, int reservado, boolean 
 
     static EstoqueResposta de(ItemEstoque item) {
         return new EstoqueResposta(item.produtoId().toString(), item.disponivel(), item.reservado(),
-                item.disponivel() > 0, item.estoqueBaixo());
+                item.emEstoque(), item.estoqueBaixo());
     }
 }
