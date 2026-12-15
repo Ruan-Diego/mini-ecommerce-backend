@@ -8,6 +8,7 @@ import com.ruandiego.mini.catalogo.application.port.in.ListarProdutosAdminUseCas
 import com.ruandiego.mini.catalogo.application.port.in.ObterProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
+import com.ruandiego.mini.catalogo.domain.RegraDeNegocioException;
 import com.ruandiego.mini.catalogo.domain.model.Categoria;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Produto;
@@ -16,6 +17,7 @@ import com.ruandiego.mini.catalogo.domain.model.Slug;
 
 import java.text.Collator;
 import java.util.ArrayDeque;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
@@ -53,14 +55,25 @@ public class ConsultaCatalogoService
             idsCategoria = comSubcategorias(categoria.get().id());
         }
         return produtos.buscar(new ProdutoRepository.Criterios(filtro.texto(), idsCategoria, filtro.precoMin(),
-                filtro.precoMax(), true, filtro.ordem(), filtro.pagina(), filtro.tamanho()));
+                filtro.precoMax(), true, filtro.somenteDisponiveis(), filtro.ordem(), filtro.pagina(), filtro.tamanho()));
     }
 
     /** Sem o filtro de ativos e sem categoria/preço: a lista de trabalho do admin, por nome. */
     @Override
     public Pagina<Produto> listarParaAdmin(ListarProdutosAdminUseCase.Filtro filtro) {
-        return produtos.buscar(new ProdutoRepository.Criterios(filtro.texto(), Set.of(), null, null, false,
+        return produtos.buscar(new ProdutoRepository.Criterios(filtro.texto(), Set.of(), null, null, false, false,
                 BuscarProdutosUseCase.Ordem.NOME, filtro.pagina(), filtro.tamanho()));
+    }
+
+    @Override
+    public List<Produto> listarPorIds(Collection<ProdutoId> ids) {
+        Set<ProdutoId> distintos = Set.copyOf(ids);
+        if (distintos.size() > ListarProdutosAdminUseCase.Filtro.TAMANHO_MAXIMO) {
+            throw new RegraDeNegocioException("peça no máximo " + ListarProdutosAdminUseCase.Filtro.TAMANHO_MAXIMO
+                    + " produtos por vez");
+        }
+        return distintos.isEmpty() ? List.of() : produtos.buscarPorIds(distintos).stream()
+                .sorted(Comparator.comparing(Produto::nome, ORDEM_ALFABETICA)).toList();
     }
 
     @Override

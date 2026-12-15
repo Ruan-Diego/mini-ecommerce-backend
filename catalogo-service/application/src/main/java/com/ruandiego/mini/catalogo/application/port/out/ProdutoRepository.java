@@ -9,6 +9,8 @@ import com.ruandiego.mini.catalogo.domain.model.Sku;
 import com.ruandiego.mini.catalogo.domain.model.Slug;
 import com.ruandiego.mini.kernel.Dinheiro;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -31,12 +33,16 @@ public interface ProdutoRepository {
 
     Pagina<Produto> buscar(Criterios criterios);
 
+    /** Os produtos destes ids, ativos ou não, em qualquer ordem. Id desconhecido não aparece. */
+    List<Produto> buscarPorIds(Collection<ProdutoId> ids);
+
     /**
      * Critérios já resolvidos pelo use case (ex.: slug da categoria virou o conjunto de ids com as subcategorias).
      * categorias vazio = qualquer categoria; texto, precoMin e precoMax nulos = sem filtro.
+     * somenteDisponiveis usa o que o port {@link Disponibilidades} guarda.
      */
     record Criterios(String texto, Set<CategoriaId> categorias, Dinheiro precoMin, Dinheiro precoMax,
-                     boolean somenteAtivos, Ordem ordem, int pagina, int tamanho) {
+                     boolean somenteAtivos, boolean somenteDisponiveis, Ordem ordem, int pagina, int tamanho) {
 
         public Criterios {
             categorias = Set.copyOf(categorias);

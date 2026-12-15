@@ -64,6 +64,14 @@ class AdminProdutosController {
         this.lista = lista;
     }
 
+    @GetMapping("/por-ids")
+    @Operation(summary = "Os produtos destes ids (até 100), inclusive desativados, por nome")
+    List<ProdutoResposta> listarPorIds(@RequestParam List<String> ids) {
+        List<ProdutoId> produtos = ids.stream()
+                .map(id -> RequisicaoInvalidaException.converter("ids", id, ProdutoId::de)).toList();
+        return lista.listarPorIds(produtos).stream().map(ProdutoResposta::de).toList();
+    }
+
     @GetMapping
     @Operation(summary = "Lista os produtos, inclusive desativados; a busca acha por nome, descrição ou SKU")
     PaginaResposta<ProdutoResposta> listar(@RequestParam(required = false) String busca,

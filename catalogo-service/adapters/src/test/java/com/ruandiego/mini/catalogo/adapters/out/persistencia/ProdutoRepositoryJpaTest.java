@@ -2,6 +2,7 @@ package com.ruandiego.mini.catalogo.adapters.out.persistencia;
 
 import com.ruandiego.mini.catalogo.application.contrato.ProdutoRepositoryContrato;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
+import com.ruandiego.mini.catalogo.application.port.out.Disponibilidades;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({MySqlDeTeste.class, ProdutoRepositoryJpa.class, CategoriaRepositoryJpa.class})
+@Import({MySqlDeTeste.class, ProdutoRepositoryJpa.class, CategoriaRepositoryJpa.class,
+        DisponibilidadesJpa.class})
 class ProdutoRepositoryJpaTest extends ProdutoRepositoryContrato {
 
     @Autowired
@@ -31,6 +33,9 @@ class ProdutoRepositoryJpaTest extends ProdutoRepositoryContrato {
 
     @Autowired
     private CategoriaRepositoryJpa categorias;
+
+    @Autowired
+    private DisponibilidadesJpa disponibilidades;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -43,6 +48,11 @@ class ProdutoRepositoryJpaTest extends ProdutoRepositoryContrato {
     @Override
     protected CategoriaRepository categorias() {
         return categorias;
+    }
+
+    @Override
+    protected Disponibilidades disponibilidades() {
+        return disponibilidades;
     }
 
     @AfterEach

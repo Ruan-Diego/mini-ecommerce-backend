@@ -8,6 +8,7 @@ import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
 import com.ruandiego.mini.catalogo.application.port.in.CadastrarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
+import com.ruandiego.mini.catalogo.application.port.out.Disponibilidades;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import com.ruandiego.mini.catalogo.domain.model.Categoria;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
@@ -60,6 +61,8 @@ class ContratoPactTest {
     @Autowired
     private CategoriaRepository categorias;
     @Autowired
+    private Disponibilidades disponibilidades;
+    @Autowired
     private ProdutoRepository produtos;
     @Autowired
     private CadastrarProdutoUseCase cadastrar;
@@ -86,6 +89,16 @@ class ContratoPactTest {
     @State("existem produtos ativos na categoria esferas")
     void produtosNaCategoriaEsferas() {
         esferaChrome();
+    }
+
+    /** O disponível aparece no filtro; a esfera opala, sem saldo, é a que o filtro precisa tirar. */
+    @State("na categoria esferas, a esfera-chrome tem saldo no estoque e a esfera-opala não")
+    void soAEsferaChromeTemSaldo() {
+        esferaChrome();
+        Produto chrome = produtos.buscarPorSlug(new Slug("esfera-chrome")).orElseThrow();
+        cadastrar.cadastrar(new CadastrarProdutoUseCase.Comando(new Sku("ESF-OPALA-01"), "Esfera Opala",
+                new Slug("esfera-opala"), "Esfera de opala.", Dinheiro.de("149.00"), List.of(), chrome.categoriaId()));
+        disponibilidades.registrar(chrome.id(), true, Instant.parse("2026-12-15T12:00:00Z"));
     }
 
     @State("existe o produto ativo esfera-chrome")
@@ -145,6 +158,7 @@ class ContratoPactTest {
     /** Cada interação começa do zero: o estado de uma não vaza para a outra. */
     private void limpar() {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM disponibilidade_produto");
         jdbc.update("DELETE FROM imagem_produto");
         jdbc.update("DELETE FROM produto");
         jdbc.update("DELETE FROM categoria");
