@@ -44,6 +44,7 @@
               "clienteId": "cliente-pact",
               "codigoRastreio": null,
               "criadoEm": "2026-11-20T12:00:00Z",
+              "desconto": 0,
               "endereco": {
                 "bairro": "Bela Vista",
                 "cep": "01310100",
@@ -69,6 +70,12 @@
                   "subtotal": 200
                 }
               ],
+              "numero": 10482,
+              "pagamento": {
+                "finalCartao": "1112",
+                "metodo": "CARTAO",
+                "parcelas": 3
+              },
               "status": "PAGO",
               "subtotal": 200,
               "total": 219.9,
@@ -119,6 +126,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.itens[*].desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -285,6 +300,48 @@
                 }
               ]
             },
+            "$.itens[*].numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.itens[*].pagamento": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[*].pagamento.finalCartao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}"
+                }
+              ]
+            },
+            "$.itens[*].pagamento.metodo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CARTAO|PIX"
+                }
+              ]
+            },
+            "$.itens[*].pagamento.parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
             "$.itens[*].status": {
               "combine": "AND",
               "matchers": [
@@ -402,6 +459,7 @@
           "clienteId": "cliente-pact",
           "codigoRastreio": null,
           "criadoEm": "2026-11-20T12:00:00Z",
+          "desconto": 0,
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -427,6 +485,12 @@
               "subtotal": 200
             }
           ],
+          "numero": 10482,
+          "pagamento": {
+            "finalCartao": "1112",
+            "metodo": "CARTAO",
+            "parcelas": 3
+          },
           "status": "EM_SEPARACAO",
           "subtotal": 200,
           "total": 219.9,
@@ -462,6 +526,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -628,6 +700,48 @@
                 }
               ]
             },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.pagamento": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.pagamento.finalCartao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}"
+                }
+              ]
+            },
+            "$.pagamento.metodo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CARTAO|PIX"
+                }
+              ]
+            },
+            "$.pagamento.parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
             "$.status": {
               "combine": "AND",
               "matchers": [
@@ -718,6 +832,7 @@
               "clienteId": "cliente-pact",
               "codigoRastreio": null,
               "criadoEm": "2026-11-20T12:00:00Z",
+              "desconto": 0,
               "endereco": {
                 "bairro": "Bela Vista",
                 "cep": "01310100",
@@ -743,6 +858,12 @@
                   "subtotal": 200
                 }
               ],
+              "numero": 10482,
+              "pagamento": {
+                "finalCartao": "1112",
+                "metodo": "CARTAO",
+                "parcelas": 3
+              },
               "status": "PAGO",
               "subtotal": 200,
               "total": 219.9,
@@ -793,6 +914,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.itens[*].desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -956,6 +1085,48 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            },
+            "$.itens[*].numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.itens[*].pagamento": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[*].pagamento.finalCartao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}"
+                }
+              ]
+            },
+            "$.itens[*].pagamento.metodo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CARTAO|PIX"
+                }
+              ]
+            },
+            "$.itens[*].pagamento.parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
@@ -1132,6 +1303,7 @@
           "clienteId": "cliente-pact",
           "codigoRastreio": null,
           "criadoEm": "2026-11-20T12:00:00Z",
+          "desconto": 0,
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -1157,6 +1329,12 @@
               "subtotal": 200
             }
           ],
+          "numero": 10482,
+          "pagamento": {
+            "finalCartao": "1112",
+            "metodo": "CARTAO",
+            "parcelas": 3
+          },
           "status": "PAGO",
           "subtotal": 200,
           "total": 219.9,
@@ -1192,6 +1370,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -1355,6 +1541,48 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.pagamento": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.pagamento.finalCartao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}"
+                }
+              ]
+            },
+            "$.pagamento.metodo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CARTAO|PIX"
+                }
+              ]
+            },
+            "$.pagamento.parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
@@ -1462,6 +1690,7 @@
           "clienteId": "cliente-pact",
           "codigoRastreio": "BR123456789",
           "criadoEm": "2026-11-20T12:00:00Z",
+          "desconto": 0,
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -1487,6 +1716,12 @@
               "subtotal": 200
             }
           ],
+          "numero": 10482,
+          "pagamento": {
+            "finalCartao": "1112",
+            "metodo": "CARTAO",
+            "parcelas": 3
+          },
           "status": "ENVIADO",
           "subtotal": 200,
           "total": 219.9,
@@ -1530,6 +1765,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -1693,6 +1936,48 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.pagamento": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.pagamento.finalCartao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}"
+                }
+              ]
+            },
+            "$.pagamento.metodo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CARTAO|PIX"
+                }
+              ]
+            },
+            "$.pagamento.parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },

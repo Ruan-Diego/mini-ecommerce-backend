@@ -454,6 +454,170 @@
         },
         "status": 200
       }
+    },
+    {
+      "description": "uma busca só de produtos disponíveis",
+      "providerStates": [
+        {
+          "name": "na categoria esferas, a esfera-chrome tem saldo no estoque e a esfera-opala não"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": "application/json"
+        },
+        "method": "GET",
+        "path": "/produtos",
+        "query": {
+          "disponivel": [
+            "true"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "itens": [
+            {
+              "ativo": true,
+              "categoriaId": "0b1c2d3e-4f50-4617-8899-aabbccddeeff",
+              "descricao": "Esfera de aço polido.",
+              "id": "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f",
+              "imagens": [
+                {
+                  "textoAlternativo": "Esfera cromada",
+                  "url": "https://cdn.mini.dev/esfera.webp"
+                }
+              ],
+              "nome": "Esfera Chrome",
+              "preco": 289,
+              "sku": "ESF-CHROME-01",
+              "slug": "esfera-chrome"
+            }
+          ],
+          "pagina": 0,
+          "tamanho": 24,
+          "total": 1,
+          "totalPaginas": 1
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.itens[0].ativo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[0].categoriaId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.itens[0].descricao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[0].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.itens[0].imagens": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.itens[0].imagens[*].textoAlternativo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[0].imagens[*].url": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[0].nome": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.itens[0].preco": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.itens[0].sku": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.pagina": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.tamanho": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application\\/json.*"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
     }
   ],
   "metadata": {

@@ -72,6 +72,14 @@ class ContratoPactTest {
                 PRODUTO);
     }
 
+    @State("o produto 11111111-1111-4111-8111-111111111111 recebeu uma entrada de 2 unidades")
+    void produtoComUmaEntrada() {
+        produtoComTresUnidades();
+        jdbc.update("DELETE FROM ajuste_estoque");
+        jdbc.update("INSERT INTO ajuste_estoque (produto_id, tipo, quantidade, disponivel_antes, disponivel_depois, ajustado_em) "
+                + "VALUES (?, 'ENTRADA', 2, 1, 3, NOW(6))", PRODUTO);
+    }
+
     @State("o produto 55555555-5555-4555-8555-555555555555 não tem estoque cadastrado")
     void produtoSemEstoqueCadastrado() {
         jdbc.update("DELETE FROM outbox");

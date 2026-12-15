@@ -85,6 +85,7 @@
           {
             "atualizadoEm": "2026-11-20T12:00:00Z",
             "criadoEm": "2026-11-20T12:00:00Z",
+            "desconto": 0,
             "endereco": {
               "bairro": "Bela Vista",
               "cep": "01310100",
@@ -100,6 +101,12 @@
               "prazoDias": 7,
               "valor": 19.9
             },
+            "historico": [
+              {
+                "em": "2026-11-20T12:00:00Z",
+                "status": "AGUARDANDO_PAGAMENTO"
+              }
+            ],
             "id": "22222222-2222-4222-8222-222222222222",
             "itens": [
               {
@@ -110,6 +117,7 @@
                 "subtotal": 200
               }
             ],
+            "numero": 10482,
             "status": "PAGO",
             "subtotal": 200,
             "total": 219.9
@@ -144,6 +152,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$[*].desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -251,6 +267,33 @@
                 }
               ]
             },
+            "$[*].historico": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$[*].historico[*].em": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$[*].historico[*].status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[A-Z_]+"
+                }
+              ]
+            },
             "$[*].id": {
               "combine": "AND",
               "matchers": [
@@ -307,6 +350,14 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            },
+            "$[*].numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
@@ -383,6 +434,7 @@
         "body": {
           "atualizadoEm": "2026-11-20T12:00:00Z",
           "criadoEm": "2026-11-20T12:00:00Z",
+          "desconto": 0,
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -398,6 +450,12 @@
             "prazoDias": 7,
             "valor": 19.9
           },
+          "historico": [
+            {
+              "em": "2026-11-20T12:00:00Z",
+              "status": "AGUARDANDO_PAGAMENTO"
+            }
+          ],
           "id": "22222222-2222-4222-8222-222222222222",
           "itens": [
             {
@@ -408,6 +466,7 @@
               "subtotal": 200
             }
           ],
+          "numero": 10482,
           "status": "CANCELADO",
           "subtotal": 200,
           "total": 219.9
@@ -432,6 +491,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -539,6 +606,33 @@
                 }
               ]
             },
+            "$.historico": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.historico[*].em": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.historico[*].status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[A-Z_]+"
+                }
+              ]
+            },
             "$.id": {
               "combine": "AND",
               "matchers": [
@@ -595,6 +689,14 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
@@ -763,6 +865,7 @@
         "body": {
           "atualizadoEm": "2026-11-20T12:00:00Z",
           "criadoEm": "2026-11-20T12:00:00Z",
+          "desconto": 0,
           "endereco": {
             "bairro": "Bela Vista",
             "cep": "01310100",
@@ -778,6 +881,12 @@
             "prazoDias": 7,
             "valor": 19.9
           },
+          "historico": [
+            {
+              "em": "2026-11-20T12:00:00Z",
+              "status": "AGUARDANDO_PAGAMENTO"
+            }
+          ],
           "id": "22222222-2222-4222-8222-222222222222",
           "itens": [
             {
@@ -788,6 +897,12 @@
               "subtotal": 200
             }
           ],
+          "numero": 10482,
+          "pagamento": {
+            "finalCartao": "1112",
+            "metodo": "CARTAO",
+            "parcelas": 3
+          },
           "status": "PAGO",
           "subtotal": 200,
           "total": 219.9
@@ -812,6 +927,14 @@
                 {
                   "match": "regex",
                   "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.desconto": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
                 }
               ]
             },
@@ -919,6 +1042,33 @@
                 }
               ]
             },
+            "$.historico": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.historico[*].em": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.historico[*].status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[A-Z_]+"
+                }
+              ]
+            },
             "$.id": {
               "combine": "AND",
               "matchers": [
@@ -975,6 +1125,40 @@
               "matchers": [
                 {
                   "match": "number"
+                }
+              ]
+            },
+            "$.numero": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.pagamento.finalCartao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}"
+                }
+              ]
+            },
+            "$.pagamento.metodo": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CARTAO|PIX"
+                }
+              ]
+            },
+            "$.pagamento.parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
