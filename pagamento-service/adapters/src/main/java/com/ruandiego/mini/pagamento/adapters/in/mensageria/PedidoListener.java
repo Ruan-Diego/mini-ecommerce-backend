@@ -1,6 +1,7 @@
 package com.ruandiego.mini.pagamento.adapters.in.mensageria;
 
 import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDePedidoUseCase;
+import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDePedidoUseCase.PagamentoNaoAceito;
 import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDePedidoUseCase.PedidoCancelado;
 import com.ruandiego.mini.pagamento.domain.model.PedidoId;
 import org.slf4j.Logger;
@@ -41,10 +42,12 @@ class PedidoListener {
             LOG.info("recebido {} (mensagem {})", chave, messageId);
             // Sem messageId não há como ser idempotente: falha e a mensagem vai para a DLQ.
             UUID mensagemId = UUID.fromString(messageId);
-            if ("pedido.cancelado".equals(chave)) {
-                processar.cancelado(new PedidoCancelado(mensagemId, PedidoId.de(mensagem.pedidoId())));
-            } else {
-                throw new IllegalArgumentException("evento de pedido desconhecido: " + chave);
+            PedidoId pedido = PedidoId.de(mensagem.pedidoId());
+            switch (chave) {
+                case "pedido.cancelado" -> processar.cancelado(new PedidoCancelado(mensagemId, pedido));
+                case "pedido.pagamento-nao-aceito" ->
+                        processar.pagamentoNaoAceito(new PagamentoNaoAceito(mensagemId, pedido));
+                default -> throw new IllegalArgumentException("evento de pedido desconhecido: " + chave);
             }
         } finally {
             MDC.remove("traceId");

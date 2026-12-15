@@ -18,4 +18,13 @@ public interface ProcessarEventoDePedidoUseCase {
      * estornado (no gateway e no domínio) e `pagamento.estornado` é publicado. Sem pagamento aprovado, nada a fazer.
      */
     void cancelado(PedidoCancelado evento);
+
+    record PagamentoNaoAceito(UUID mensagemId, PedidoId pedido) {
+    }
+
+    /**
+     * O pagamento foi aprovado, mas quando a aprovação chegou ao pedido ele já estava cancelado. Quem sabe o
+     * estado do pedido é o pedido-service: ele avisa, e aqui o dinheiro é devolvido.
+     */
+    void pagamentoNaoAceito(PagamentoNaoAceito evento);
 }

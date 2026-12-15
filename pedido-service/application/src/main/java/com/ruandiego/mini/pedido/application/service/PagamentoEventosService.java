@@ -51,6 +51,11 @@ public class PagamentoEventosService implements ProcessarEventoDePagamentoUseCas
             throw new RegraDeNegocioException("o valor pago (" + evento.valor() + ") não é o total do pedido ("
                     + pedido.total() + ")");
         }
+        if (pedido.status() == StatusPedido.CANCELADO) {
+            pedido.recusarPagamentoTardio(relogio.instant());
+            salvarEPublicar(pedido);
+            return;
+        }
         if (pedido.status() != StatusPedido.AGUARDANDO_PAGAMENTO) {
             return; // já foi tratado por outra mensagem (ex.: pagamento reprocessado); nada a fazer
         }

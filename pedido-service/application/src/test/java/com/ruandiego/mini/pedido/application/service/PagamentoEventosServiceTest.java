@@ -96,6 +96,22 @@ class PagamentoEventosServiceTest {
     }
 
     @Test
+    void aprovacaoQueChegaDepoisDoCancelamentoAvisaParaDevolverODinheiro() {
+        Pedido pedido = pedidoAguardando();
+        Pedido cancelado = pedidos.buscarPorId(pedido.id()).orElseThrow();
+        cancelado.cancelar(AGORA);
+        cancelado.limparEventos();
+        pedidos.salvar(cancelado);
+        PagamentoAprovado mensagem = aprovado(pedido, ANA, "219.90");
+
+        service.aprovado(mensagem);
+        service.aprovado(mensagem);
+
+        assertThat(status(pedido)).isEqualTo(StatusPedido.CANCELADO);
+        assertThat(outbox.tiposGravados()).containsExactly("pedido.pagamento-nao-aceito");
+    }
+
+    @Test
     void recusaValorQueNaoConfereComOTotalDoPedido() {
         Pedido pedido = pedidoAguardando();
 

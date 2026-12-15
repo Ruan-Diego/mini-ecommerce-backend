@@ -102,6 +102,17 @@ public class Pedido extends AggregateRoot {
         transicionar(StatusPedido.CANCELADO, agora);
     }
 
+    /**
+     * A aprovação do pagamento chegou tarde: o pedido já tinha sido cancelado. Não há transição de status, mas o
+     * fato precisa sair daqui, porque só o pedido sabe que está cancelado e o cliente tem dinheiro a receber de volta.
+     */
+    public void recusarPagamentoTardio(Instant agora) {
+        if (status != StatusPedido.CANCELADO) {
+            throw new RegraDeNegocioException("só um pedido cancelado recusa um pagamento aprovado");
+        }
+        registrar(new PagamentoNaoAceito(id.toString(), clienteId.toString(), agora));
+    }
+
     private void transicionar(StatusPedido destino, Instant agora) {
         if (!status.podeIrPara(destino)) {
             throw new TransicaoDeStatusInvalida(status, destino);

@@ -94,15 +94,18 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
     }
 
     /**
-     * Webhook do gateway. Duas travas tornam o reenvio inofensivo: se o pagamento já está no status do evento,
+     * Webhook do gateway. Duas travas tornam o reenvio inofensivo: se o pagamento já reflete o evento,
      * nada a fazer; e o registro (transação, evento) só deixa passar a primeira entrega, mesmo se duas
      * chegarem juntas. O registro e a mudança de status estão na mesma transação.
+     *
+     * Aprovação que chega depois do encerramento (Pix pago quando o job já o tinha expirado) não é erro do
+     * gateway: o dinheiro entrou. O pagamento não volta a valer, o valor é devolvido na hora.
      */
     @Override
     public Resultado processar(String transacaoId, Evento evento) {
         Pagamento pagamento = pagamentos.buscarPorTransacao(transacaoId)
                 .orElseThrow(() -> new NaoEncontradoException("transação " + transacaoId + " não encontrada"));
-        if (pagamento.status() == statusDoEvento(evento)) {
+        if (jaReflete(pagamento.status(), evento)) {
             return Resultado.JA_PROCESSADO;
         }
         if (!processados.registrar(transacaoId, evento.name())) {
@@ -110,7 +113,14 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
         }
         Instant agora = relogio.instant();
         switch (evento) {
-            case APROVADO -> pagamento.aprovar(agora);
+            case APROVADO -> {
+                if (pagamento.status().encerradoSemCobranca()) {
+                    pagamento.devolverAprovacaoTardia(agora);
+                    gateway.estornar(pagamento.transacaoId());
+                } else {
+                    pagamento.aprovar(agora);
+                }
+            }
             case RECUSADO -> pagamento.recusar("recusado pelo gateway", agora);
             case ESTORNADO -> pagamento.estornar(agora);
         }
@@ -144,11 +154,15 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
         return vencidos.size();
     }
 
-    private static StatusPagamento statusDoEvento(Evento evento) {
+    /**
+     * O pagamento já está onde o evento o levaria, ou além: um estornado já passou por aprovado, e o Pix que
+     * expirou aqui é o mesmo que o gateway depois avisa como cancelado.
+     */
+    private static boolean jaReflete(StatusPagamento status, Evento evento) {
         return switch (evento) {
-            case APROVADO -> StatusPagamento.APROVADO;
-            case RECUSADO -> StatusPagamento.RECUSADO;
-            case ESTORNADO -> StatusPagamento.ESTORNADO;
+            case APROVADO -> status == StatusPagamento.APROVADO || status == StatusPagamento.ESTORNADO;
+            case RECUSADO -> status.encerradoSemCobranca();
+            case ESTORNADO -> status == StatusPagamento.ESTORNADO;
         };
     }
 
@@ -163,7 +177,6 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
         }
     }
 
-    /** Pedido com pagamento aprovado, ou com Pix ainda válido, não aceita outro pagamento. */
     /**
      * Um pedido só é pago uma vez, e só enquanto está aberto. O pedido-service cancela o pedido quando um pagamento
      * é recusado (cartão recusado ou Pix expirado), então uma nova tentativa depois de uma recusa, expiração ou

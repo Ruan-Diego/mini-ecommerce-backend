@@ -7,6 +7,7 @@ import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
 import com.ruandiego.mini.pagamento.application.port.out.PedidosCancelados;
 import com.ruandiego.mini.pagamento.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.pagamento.domain.model.Pagamento;
+import com.ruandiego.mini.pagamento.domain.model.PedidoId;
 import com.ruandiego.mini.pagamento.domain.model.StatusPagamento;
 
 import java.time.Clock;
@@ -47,7 +48,19 @@ public class PedidoEventosService implements ProcessarEventoDePedidoUseCase {
         }
         // Guarda que o pedido foi cancelado: daqui em diante nenhuma tentativa de pagamento dele é aceita.
         cancelados.registrar(evento.pedido(), relogio.instant());
-        for (Pagamento pagamento : pagamentos.listarPorPedido(evento.pedido())) {
+        estornarAprovados(evento.pedido());
+    }
+
+    @Override
+    public void pagamentoNaoAceito(PagamentoNaoAceito evento) {
+        if (!processadas.registrar(CONSUMIDOR, evento.mensagemId())) {
+            return;
+        }
+        estornarAprovados(evento.pedido());
+    }
+
+    private void estornarAprovados(PedidoId pedido) {
+        for (Pagamento pagamento : pagamentos.listarPorPedido(pedido)) {
             if (pagamento.status() != StatusPagamento.APROVADO) {
                 continue; // recusado, expirado, ainda pendente ou já estornado: não há dinheiro a devolver
             }
