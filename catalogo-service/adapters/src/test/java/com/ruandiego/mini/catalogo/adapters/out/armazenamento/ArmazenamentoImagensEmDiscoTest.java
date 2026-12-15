@@ -3,6 +3,10 @@ package com.ruandiego.mini.catalogo.adapters.out.armazenamento;
 import com.ruandiego.mini.catalogo.application.ArquivoImagem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +35,43 @@ class ArmazenamentoImagensEmDiscoTest {
         assertThat(Files.readAllBytes(arquivo)).isEqualTo(JPEG);
         try (var arquivos = Files.list(destino)) {
             assertThat(arquivos).hasSize(2);
+        }
+    }
+
+    @Test
+    void transacaoDesfeitaApagaOArquivoEConfirmadaMantem() throws Exception {
+        ArmazenamentoImagensEmDisco disco = new ArmazenamentoImagensEmDisco(pasta.toString(), "http://localhost/imagens");
+        TransactionTemplate transacao = new TransactionTemplate(new TransacaoSemBanco());
+
+        transacao.executeWithoutResult(status -> {
+            disco.guardar(ArquivoImagem.de(JPEG));
+            assertThat(pasta.toFile().list()).hasSize(1);
+            status.setRollbackOnly();
+        });
+        assertThat(pasta.toFile().list()).isEmpty();
+
+        transacao.executeWithoutResult(status -> disco.guardar(ArquivoImagem.de(JPEG)));
+        assertThat(pasta.toFile().list()).hasSize(1);
+    }
+
+    /** Gerente de transação que não fala com banco nenhum: só dispara os avisos de fim de transação. */
+    private static class TransacaoSemBanco extends AbstractPlatformTransactionManager {
+
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected void doBegin(Object transacao, TransactionDefinition definicao) {
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
         }
     }
 }

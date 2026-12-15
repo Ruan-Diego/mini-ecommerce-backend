@@ -127,7 +127,8 @@ class CatalogoIntegracaoTest {
                 .andExpect(jsonPath("$.paths['/categorias'].get").exists())
                 .andExpect(jsonPath("$.paths['/admin/produtos'].post").exists())
                 .andExpect(jsonPath("$.paths['/admin/produtos/{id}'].put").exists())
-                .andExpect(jsonPath("$.paths['/admin/produtos/{id}'].delete").exists());
+                .andExpect(jsonPath("$.paths['/admin/produtos/{id}'].delete").exists())
+                .andExpect(jsonPath("$.paths['/admin/produtos/{id}/reativar'].post").exists());
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
     }
 

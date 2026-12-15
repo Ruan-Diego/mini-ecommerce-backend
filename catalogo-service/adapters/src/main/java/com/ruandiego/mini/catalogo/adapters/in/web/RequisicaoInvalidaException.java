@@ -8,15 +8,26 @@ import java.util.function.Function;
  */
 class RequisicaoInvalidaException extends RuntimeException {
 
+    private final String campo;
+
     RequisicaoInvalidaException(String mensagem) {
+        this(null, mensagem);
+    }
+
+    RequisicaoInvalidaException(String campo, String mensagem) {
         super(mensagem);
+        this.campo = campo;
+    }
+
+    String campo() {
+        return campo;
     }
 
     static <T> T converter(String nomeCampo, String valor, Function<String, T> conversor) {
         try {
             return conversor.apply(valor);
         } catch (IllegalArgumentException e) {
-            throw new RequisicaoInvalidaException(nomeCampo + " inválido: " + valor);
+            throw new RequisicaoInvalidaException(nomeCampo, nomeCampo + " inválido: " + valor);
         }
     }
 }

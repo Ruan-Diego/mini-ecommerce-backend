@@ -5,6 +5,7 @@ import com.ruandiego.mini.catalogo.application.NaoEncontradoException;
 import com.ruandiego.mini.catalogo.application.port.in.AtualizarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.CadastrarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.DesativarProdutoUseCase;
+import com.ruandiego.mini.catalogo.application.port.in.ReativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import com.ruandiego.mini.catalogo.application.port.out.PublicadorEventos;
@@ -25,7 +26,7 @@ import java.util.Objects;
  * Não conhece Spring: a transação é amarrada no bootstrap.
  */
 public class AdministracaoProdutosService
-        implements CadastrarProdutoUseCase, AtualizarProdutoUseCase, DesativarProdutoUseCase {
+        implements CadastrarProdutoUseCase, AtualizarProdutoUseCase, DesativarProdutoUseCase, ReativarProdutoUseCase {
 
     private final ProdutoRepository produtos;
     private final CategoriaRepository categorias;
@@ -74,6 +75,13 @@ public class AdministracaoProdutosService
     public void desativar(ProdutoId id) {
         Produto produto = carregar(id);
         produto.desativar();
+        salvarEPublicar(produto);
+    }
+
+    @Override
+    public void reativar(ProdutoId id) {
+        Produto produto = carregar(id);
+        produto.ativar();
         salvarEPublicar(produto);
     }
 

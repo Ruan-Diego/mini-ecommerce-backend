@@ -6,6 +6,7 @@ import com.ruandiego.mini.catalogo.application.port.in.AtualizarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.CadastrarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.DesativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.ListarProdutosAdminUseCase;
+import com.ruandiego.mini.catalogo.application.port.in.ReativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
@@ -48,15 +49,17 @@ class AdminProdutosController {
     private final CadastrarProdutoUseCase cadastrar;
     private final AtualizarProdutoUseCase atualizar;
     private final DesativarProdutoUseCase desativar;
+    private final ReativarProdutoUseCase reativar;
     private final AdicionarImagemUseCase imagens;
     private final ListarProdutosAdminUseCase lista;
 
     AdminProdutosController(CadastrarProdutoUseCase cadastrar, AtualizarProdutoUseCase atualizar,
-                            DesativarProdutoUseCase desativar, AdicionarImagemUseCase imagens,
-                            ListarProdutosAdminUseCase lista) {
+                            DesativarProdutoUseCase desativar, ReativarProdutoUseCase reativar,
+                            AdicionarImagemUseCase imagens, ListarProdutosAdminUseCase lista) {
         this.cadastrar = cadastrar;
         this.atualizar = atualizar;
         this.desativar = desativar;
+        this.reativar = reativar;
         this.imagens = imagens;
         this.lista = lista;
     }
@@ -93,6 +96,13 @@ class AdminProdutosController {
     @Operation(summary = "Desativa o produto (não apaga: pedidos antigos apontam para ele)")
     ResponseEntity<Void> desativar(@PathVariable String id) {
         desativar.desativar(produtoId(id));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/reativar")
+    @Operation(summary = "Devolve à vitrine um produto desativado")
+    ResponseEntity<Void> reativar(@PathVariable String id) {
+        reativar.reativar(produtoId(id));
         return ResponseEntity.noContent().build();
     }
 
