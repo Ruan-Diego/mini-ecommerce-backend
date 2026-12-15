@@ -73,20 +73,20 @@ class MercadoPagoSandboxAdapterTest {
 
     @Test
     void cartaoDeFinalParAprovaComTitularAPRO() {
-        GatewayPagamento.ResultadoCartao resultado = adapter().cobrarCartao(new Dinheiro(new BigDecimal("100.00")), "5031433215406352");
+        GatewayPagamento.ResultadoCartao resultado = adapter().cobrarCartao(new Dinheiro(new BigDecimal("100.00")), "5031433215406352", 3);
 
         assertThat(resultado.aprovado()).isTrue();
         assertThat(resultado.transacaoId()).isEqualTo("55555");
         assertThat(requisicoes.get(0)).contains("POST /v1/card_tokens?public_key=TEST-publica").contains("\"APRO\"");
         assertThat(requisicoes.get(1)).contains("auth=Bearer TEST-token").contains("\"token\":\"tok_123\"")
-                .contains("\"transaction_amount\":100.00");
+                .contains("\"transaction_amount\":100.00").contains("\"installments\":3");
     }
 
     @Test
     void cartaoDeFinalImparUsaTitularOTHEERecusa() {
         statusDoPagamento = "rejected";
 
-        GatewayPagamento.ResultadoCartao resultado = adapter().cobrarCartao(new Dinheiro(new BigDecimal("100.00")), "5031433215406351");
+        GatewayPagamento.ResultadoCartao resultado = adapter().cobrarCartao(new Dinheiro(new BigDecimal("100.00")), "5031433215406351", 1);
 
         assertThat(resultado.aprovado()).isFalse();
         assertThat(resultado.motivoRecusa()).contains("rejected").contains("cc_rejected_other_reason");

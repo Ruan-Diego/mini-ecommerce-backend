@@ -37,12 +37,12 @@ class PedidoTest {
     }
 
     private static Pedido novo() {
-        return Pedido.criar(new ClienteId("cliente-1"), List.of(item("100.00", 2), item("50.50", 1)), endereco(), frete(), T0);
+        return Pedido.criar(10_001, new ClienteId("cliente-1"), List.of(item("100.00", 2), item("50.50", 1)), endereco(), frete(), T0);
     }
 
     private static Pedido noStatus(StatusPedido status) {
-        return Pedido.reconstituir(PedidoId.novo(), new ClienteId("cliente-1"), List.of(item("10.00", 1)), endereco(),
-                frete(), status, T0, T0);
+        return Pedido.reconstituir(PedidoId.novo(), 10_001, new ClienteId("cliente-1"), List.of(item("10.00", 1)),
+                endereco(), frete(), null, status, List.of(new MudancaDeStatus(status, T0)), null, T0, T0, null);
     }
 
     // ---- criação ----
@@ -60,7 +60,7 @@ class PedidoTest {
 
     @Test
     void oDescontoSaiDosItensENaoDoFrete() {
-        Pedido pedido = Pedido.criar(new ClienteId("cliente-1"), List.of(item("100.00", 2)), endereco(), frete(),
+        Pedido pedido = Pedido.criar(10_001, new ClienteId("cliente-1"), List.of(item("100.00", 2)), endereco(), frete(),
                 new Desconto("BEMVINDO", Dinheiro.de("20.00")), T0);
 
         assertThat(pedido.subtotal()).isEqualTo(Dinheiro.de("200.00"));
@@ -74,9 +74,9 @@ class PedidoTest {
     void recusaDescontoMaiorQueOsItensEPedidoSemNadaAPagar() {
         Frete gratis = new Frete("padrao", "Padrão", Dinheiro.ZERO, 7);
 
-        assertThatThrownBy(() -> Pedido.criar(new ClienteId("c"), List.of(item("10.00", 1)), endereco(), frete(),
+        assertThatThrownBy(() -> Pedido.criar(10_001, new ClienteId("c"), List.of(item("10.00", 1)), endereco(), frete(),
                 new Desconto("X", Dinheiro.de("10.01")), T0)).isInstanceOf(RegraDeNegocioException.class);
-        assertThatThrownBy(() -> Pedido.criar(new ClienteId("c"), List.of(item("10.00", 1)), endereco(), gratis,
+        assertThatThrownBy(() -> Pedido.criar(10_001, new ClienteId("c"), List.of(item("10.00", 1)), endereco(), gratis,
                 new Desconto("X", Dinheiro.de("10.00")), T0)).isInstanceOf(RegraDeNegocioException.class);
         assertThatThrownBy(() -> new Desconto(" ", Dinheiro.de("1.00"))).isInstanceOf(RegraDeNegocioException.class);
         assertThatThrownBy(() -> new Desconto("X", Dinheiro.ZERO)).isInstanceOf(RegraDeNegocioException.class);
@@ -102,7 +102,7 @@ class PedidoTest {
 
     @Test
     void recusaPedidoSemItens() {
-        assertThatThrownBy(() -> Pedido.criar(new ClienteId("c"), List.of(), endereco(), frete(), T0))
+        assertThatThrownBy(() -> Pedido.criar(10_001, new ClienteId("c"), List.of(), endereco(), frete(), T0))
                 .isInstanceOf(RegraDeNegocioException.class);
     }
 
@@ -210,6 +210,19 @@ class PedidoTest {
         assertThat(StatusPedido.ENTREGUE.terminal()).isTrue();
         assertThat(StatusPedido.CANCELADO.terminal()).isTrue();
         assertThat(StatusPedido.ENVIADO.terminal()).isFalse();
+    }
+
+    @Test
+    void oHistoricoGuardaCadaStatusComAHoraEmQueComecou() {
+        Pedido pedido = novo();
+        assertThat(pedido.historico()).containsExactly(new MudancaDeStatus(StatusPedido.AGUARDANDO_PAGAMENTO, T0));
+
+        pedido.marcarComoPago(new PagamentoDoPedido("CARTAO", 3, "1112"), T1);
+        assertThatThrownBy(() -> pedido.entregar(T1.plusSeconds(60))).isInstanceOf(TransicaoDeStatusInvalida.class);
+
+        assertThat(pedido.historico()).containsExactly(new MudancaDeStatus(StatusPedido.AGUARDANDO_PAGAMENTO, T0),
+                new MudancaDeStatus(StatusPedido.PAGO, T1));
+        assertThat(pedido.pagamento()).isEqualTo(new PagamentoDoPedido("CARTAO", 3, "1112"));
     }
 
     @Test

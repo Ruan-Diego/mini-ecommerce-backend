@@ -51,7 +51,7 @@ class PagamentoListener {
             PedidoId pedido = PedidoId.de(mensagem.pedidoId());
             switch (chave) {
                 case "pagamento.aprovado" -> processar.aprovado(new PagamentoAprovado(mensagemId, pedido,
-                        new ClienteId(mensagem.clienteId()), new Dinheiro(mensagem.valor())));
+                        new ClienteId(mensagem.clienteId()), new Dinheiro(mensagem.valor()), mensagem.resumo()));
                 case "pagamento.estornado" -> processar.estornado(new PagamentoEstornado(mensagemId, pedido));
                 case "pagamento.recusado" -> processar.recusado(new PagamentoRecusado(mensagemId, pedido));
                 default -> throw new IllegalArgumentException("evento de pagamento desconhecido: " + chave);

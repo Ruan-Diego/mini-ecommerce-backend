@@ -35,6 +35,12 @@ class PagamentoJpa {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valor;
 
+    @Column(nullable = false)
+    private int parcelas;
+
+    @Column(name = "final_cartao", columnDefinition = "char(4)")
+    private String finalCartao;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private StatusPagamento status;
@@ -88,6 +94,19 @@ class PagamentoJpa {
         this.motivoRecusa = motivoRecusa;
         this.criadoEm = criadoEm;
         this.atualizadoEm = atualizadoEm;
+    }
+
+    void preencherCartao(int parcelas, String finalCartao) {
+        this.parcelas = parcelas;
+        this.finalCartao = finalCartao;
+    }
+
+    int getParcelas() {
+        return parcelas;
+    }
+
+    String getFinalCartao() {
+        return finalCartao;
     }
 
     String getId() {

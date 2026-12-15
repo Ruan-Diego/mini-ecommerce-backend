@@ -14,6 +14,7 @@ import com.ruandiego.mini.pedido.domain.model.ClienteId;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
 import com.ruandiego.mini.pedido.domain.model.Frete;
 import com.ruandiego.mini.pedido.domain.model.ItemPedido;
+import com.ruandiego.mini.pedido.domain.model.PagamentoDoPedido;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
@@ -34,6 +35,7 @@ class PagamentoEventosServiceTest {
 
     private static final Instant AGORA = Instant.parse("2026-11-20T10:00:00Z");
     private static final ClienteId ANA = new ClienteId("ana");
+    private static final PagamentoDoPedido COMO_PAGOU = new PagamentoDoPedido("CARTAO", 3, "1112");
 
     private final PedidoRepositoryEmMemoria pedidos = new PedidoRepositoryEmMemoria();
     private final MensagensProcessadasEmMemoria processadas = new MensagensProcessadasEmMemoria();
@@ -43,7 +45,7 @@ class PagamentoEventosServiceTest {
 
     /** Pedido de 2 x R$ 100,00 + frete de R$ 19,90 = R$ 219,90, aguardando pagamento. */
     private Pedido pedidoAguardando() {
-        Pedido pedido = Pedido.criar(ANA,
+        Pedido pedido = Pedido.criar(10_001, ANA,
                 List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Esfera", Dinheiro.de("100.00"), 2)),
                 new EnderecoEntrega("Ana", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
                 new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), AGORA);
@@ -53,7 +55,7 @@ class PagamentoEventosServiceTest {
     }
 
     private PagamentoAprovado aprovado(Pedido pedido, ClienteId cliente, String valor) {
-        return new PagamentoAprovado(UUID.randomUUID(), pedido.id(), cliente, Dinheiro.de(valor));
+        return new PagamentoAprovado(UUID.randomUUID(), pedido.id(), cliente, Dinheiro.de(valor), COMO_PAGOU);
     }
 
     private StatusPedido status(Pedido pedido) {
@@ -69,7 +71,18 @@ class PagamentoEventosServiceTest {
         service.aprovado(aprovado(pedido, ANA, "219.90"));
 
         assertThat(status(pedido)).isEqualTo(StatusPedido.PAGO);
+        assertThat(pedidos.buscarPorId(pedido.id()).orElseThrow().pagamento()).isEqualTo(COMO_PAGOU);
         assertThat(outbox.tiposGravados()).containsExactly("pedido.pago");
+    }
+
+    @Test
+    void mensagemAntigaSemOResumoDoPagamentoAindaMarcaComoPago() {
+        Pedido pedido = pedidoAguardando();
+
+        service.aprovado(new PagamentoAprovado(UUID.randomUUID(), pedido.id(), ANA, Dinheiro.de("219.90"), null));
+
+        assertThat(status(pedido)).isEqualTo(StatusPedido.PAGO);
+        assertThat(pedidos.buscarPorId(pedido.id()).orElseThrow().pagamento()).isNull();
     }
 
     @Test
@@ -137,7 +150,7 @@ class PagamentoEventosServiceTest {
     @Test
     void pedidoInexistenteEhNaoEncontrado() {
         assertThatThrownBy(() -> service.aprovado(
-                new PagamentoAprovado(UUID.randomUUID(), PedidoId.novo(), ANA, Dinheiro.de("10.00"))))
+                new PagamentoAprovado(UUID.randomUUID(), PedidoId.novo(), ANA, Dinheiro.de("10.00"), null)))
                 .isInstanceOf(NaoEncontradoException.class);
     }
 

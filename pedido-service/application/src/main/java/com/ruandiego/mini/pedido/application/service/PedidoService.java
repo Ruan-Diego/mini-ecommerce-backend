@@ -11,6 +11,7 @@ import com.ruandiego.mini.pedido.application.port.in.ExpirarPedidosSemPagamentoU
 import com.ruandiego.mini.pedido.application.port.out.CalculadoraFrete;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
 import com.ruandiego.mini.pedido.application.port.out.CupomConsulta;
+import com.ruandiego.mini.pedido.application.port.out.NumeradorDePedidos;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository;
 import com.ruandiego.mini.pedido.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.pedido.domain.RegraDeNegocioException;
@@ -47,15 +48,18 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
     private final CalculadoraFrete calculadoraFrete;
     private final CatalogoConsulta catalogo;
     private final CupomConsulta cupons;
+    private final NumeradorDePedidos numerador;
     private final PublicadorEventos publicador;
     private final Clock relogio;
 
     public PedidoService(PedidoRepository pedidos, CalculadoraFrete calculadoraFrete, CatalogoConsulta catalogo,
-                         CupomConsulta cupons, PublicadorEventos publicador, Clock relogio) {
+                         CupomConsulta cupons, NumeradorDePedidos numerador, PublicadorEventos publicador,
+                         Clock relogio) {
         this.pedidos = pedidos;
         this.calculadoraFrete = calculadoraFrete;
         this.catalogo = catalogo;
         this.cupons = cupons;
+        this.numerador = numerador;
         this.publicador = publicador;
         this.relogio = relogio;
     }
@@ -70,7 +74,8 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
         Frete frete = escolherFrete(comando.endereco().cep(), subtotal, comando.freteCodigo());
 
         Desconto desconto = conferirCupom(comando.cupom(), subtotal);
-        Pedido pedido = Pedido.criar(comando.cliente(), itens, comando.endereco(), frete, desconto, relogio.instant());
+        Pedido pedido = Pedido.criar(numerador.proximo(), comando.cliente(), itens, comando.endereco(), frete, desconto,
+                relogio.instant());
         pedidos.salvar(pedido);
         registrarEventos(pedido);
         return pedido;

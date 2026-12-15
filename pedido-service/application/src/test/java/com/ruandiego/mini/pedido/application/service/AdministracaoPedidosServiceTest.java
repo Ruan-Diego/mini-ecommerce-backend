@@ -47,7 +47,7 @@ class AdministracaoPedidosServiceTest {
 
     /** Pedido de 100,00 + 10,00 de frete = 110,00, criado em `criadoEm` e levado até `status`. */
     private Pedido pedido(Instant criadoEm, StatusPedido status) {
-        Pedido pedido = Pedido.criar(new ClienteId("ana"),
+        Pedido pedido = Pedido.criar(10_001, new ClienteId("ana"),
                 List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Teclado", Dinheiro.de("50.00"), 2)),
                 new EnderecoEntrega("Ana", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
                 new Frete("padrao", "Padrão", Dinheiro.de("10.00"), 5), criadoEm);

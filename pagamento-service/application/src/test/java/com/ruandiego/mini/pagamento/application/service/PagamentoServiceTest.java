@@ -95,6 +95,30 @@ class PagamentoServiceTest {
     }
 
     @Test
+    void cartaoParceladoVaiParaOGatewayEFicaNoPagamentoSoComOFinal() {
+        Pagamento pagamento = service.iniciar(new Comando(ANA, pedido, Dinheiro.de("219.90"), MetodoPagamento.CARTAO,
+                CARTAO_QUALQUER, 3));
+
+        assertThat(gateway.parcelasCobradas()).containsExactly(3);
+        assertThat(pagamento.parcelas()).isEqualTo(3);
+        assertThat(CARTAO_QUALQUER).endsWith(pagamento.cartao().finalDoNumero());
+        assertThat(pagamento.cartao().finalDoNumero()).hasSize(4);
+    }
+
+    @Test
+    void parcelasForaDaRegraNaoChegamAoGateway() {
+        for (int parcelas : new int[]{0, 4}) {
+            assertThatThrownBy(() -> service.iniciar(new Comando(ANA, pedido, Dinheiro.de("219.90"),
+                    MetodoPagamento.CARTAO, CARTAO_QUALQUER, parcelas))).isInstanceOf(RegraDeNegocioException.class);
+        }
+        assertThatThrownBy(() -> service.iniciar(new Comando(ANA, pedido, Dinheiro.de("219.90"), MetodoPagamento.PIX,
+                null, 2))).isInstanceOf(RegraDeNegocioException.class);
+
+        assertThat(gateway.cartoesCobrados()).isEmpty();
+        assertThat(pagamentos.listarPorPedido(pedido)).isEmpty();
+    }
+
+    @Test
     void cartaoRecusadoGuardaOMotivoEGravaPagamentoRecusado() {
         gateway.aprovarCartoes(false);
 

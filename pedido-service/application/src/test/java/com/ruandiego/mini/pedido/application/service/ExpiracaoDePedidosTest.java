@@ -4,6 +4,7 @@ import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.application.memoria.CalculadoraFreteEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CatalogoConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
+import com.ruandiego.mini.pedido.application.memoria.NumeradorDePedidosEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.PedidoRepositoryEmMemoria;
 import com.ruandiego.mini.pedido.application.port.out.Outbox;
@@ -59,10 +60,10 @@ class ExpiracaoDePedidosTest {
     private final PedidoRepositoryEmMemoria pedidos = new PedidoRepositoryEmMemoria();
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
     private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(),
-            new CatalogoConsultaEmMemoria(), new CupomConsultaEmMemoria(), outbox, relogio);
+            new CatalogoConsultaEmMemoria(), new CupomConsultaEmMemoria(), new NumeradorDePedidosEmMemoria(), outbox, relogio);
 
     private Pedido pedidoCriadoEm(Instant criadoEm) {
-        Pedido pedido = Pedido.criar(new ClienteId("ana"),
+        Pedido pedido = Pedido.criar(10_001, new ClienteId("ana"),
                 List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Esfera", Dinheiro.de("100.00"), 1)),
                 new EnderecoEntrega("Ana", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
                 new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), criadoEm);

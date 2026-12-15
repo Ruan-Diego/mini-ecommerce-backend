@@ -45,7 +45,8 @@ class PagamentoController {
     @PostMapping("/pagamentos")
     ResponseEntity<PagamentoResposta> iniciar(Principal principal, @Valid @RequestBody PagamentoRequisicao corpo) {
         Pagamento pagamento = iniciar.iniciar(new Comando(cliente(principal), new PedidoId(corpo.pedidoId()),
-                new Dinheiro(corpo.valor()), corpo.metodo(), corpo.numeroCartao()));
+                new Dinheiro(corpo.valor()), corpo.metodo(), corpo.numeroCartao(),
+                corpo.parcelas() == null ? 1 : corpo.parcelas()));
         return ResponseEntity.created(URI.create("/pagamentos/" + pagamento.id())).body(PagamentoResposta.de(pagamento));
     }
 

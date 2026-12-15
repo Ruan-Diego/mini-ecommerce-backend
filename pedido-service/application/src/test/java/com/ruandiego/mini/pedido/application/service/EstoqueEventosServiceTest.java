@@ -12,6 +12,7 @@ import com.ruandiego.mini.pedido.domain.model.ClienteId;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
 import com.ruandiego.mini.pedido.domain.model.Frete;
 import com.ruandiego.mini.pedido.domain.model.ItemPedido;
+import com.ruandiego.mini.pedido.domain.model.MudancaDeStatus;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
@@ -39,10 +40,11 @@ class EstoqueEventosServiceTest {
             Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private Pedido pedidoNoStatus(StatusPedido status) {
-        Pedido pedido = Pedido.reconstituir(PedidoId.novo(), new ClienteId("ana"),
+        Pedido pedido = Pedido.reconstituir(PedidoId.novo(), 10_001, new ClienteId("ana"),
                 List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Esfera", Dinheiro.de("100.00"), 2)),
                 new EnderecoEntrega("Ana", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
-                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), status, AGORA, AGORA);
+                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), null, status,
+                List.of(new MudancaDeStatus(status, AGORA)), null, AGORA, AGORA, null);
         pedidos.salvar(pedido);
         return pedido;
     }

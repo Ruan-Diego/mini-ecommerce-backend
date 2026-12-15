@@ -6,6 +6,7 @@ import com.ruandiego.mini.pedido.application.NaoEncontradoException;
 import com.ruandiego.mini.pedido.application.memoria.CalculadoraFreteEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CatalogoConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
+import com.ruandiego.mini.pedido.application.memoria.NumeradorDePedidosEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.PedidoRepositoryEmMemoria;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.Comando;
@@ -44,8 +45,8 @@ class PedidoServiceTest {
     private final CatalogoConsultaEmMemoria catalogo = new CatalogoConsultaEmMemoria();
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
     private final CupomConsultaEmMemoria cupons = new CupomConsultaEmMemoria();
-    private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(), catalogo, cupons, outbox,
-            Clock.fixed(AGORA, ZoneOffset.UTC));
+    private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(), catalogo, cupons,
+            new NumeradorDePedidosEmMemoria(), outbox, Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private final ProdutoId teclado = new ProdutoId(UUID.randomUUID());
     private final ProdutoId mouse = new ProdutoId(UUID.randomUUID());
@@ -80,6 +81,15 @@ class PedidoServiceTest {
         assertThat(pedido.frete().codigo()).isEqualTo("expresso");
         assertThat(pedido.total()).isEqualTo(Dinheiro.de("394.90"));
         assertThat(pedidos.buscarPorId(pedido.id())).isPresent();
+    }
+
+    @Test
+    void cadaPedidoRecebeOProximoNumero() {
+        Pedido primeiro = service.criar(comando(ANA, "padrao", item(teclado, 1, "200.00")));
+        Pedido segundo = service.criar(comando(BETO, "padrao", item(teclado, 1, "200.00")));
+
+        assertThat(primeiro.numero()).isEqualTo(10_001);
+        assertThat(segundo.numero()).isEqualTo(10_002);
     }
 
     @Test

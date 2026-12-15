@@ -59,7 +59,7 @@ public class PagamentoEventosService implements ProcessarEventoDePagamentoUseCas
         if (pedido.status() != StatusPedido.AGUARDANDO_PAGAMENTO) {
             return; // já foi tratado por outra mensagem (ex.: pagamento reprocessado); nada a fazer
         }
-        pedido.marcarComoPago(relogio.instant());
+        pedido.marcarComoPago(evento.resumo(), relogio.instant());
         salvarEPublicar(pedido);
     }
 

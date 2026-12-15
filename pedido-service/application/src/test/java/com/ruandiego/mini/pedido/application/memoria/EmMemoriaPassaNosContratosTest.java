@@ -1,9 +1,11 @@
 package com.ruandiego.mini.pedido.application.memoria;
 
 import com.ruandiego.mini.pedido.application.contrato.MensagensProcessadasContrato;
+import com.ruandiego.mini.pedido.application.contrato.NumeradorDePedidosContrato;
 import com.ruandiego.mini.pedido.application.contrato.OutboxContrato;
 import com.ruandiego.mini.pedido.application.contrato.PedidoRepositoryContrato;
 import com.ruandiego.mini.pedido.application.port.out.MensagensProcessadas;
+import com.ruandiego.mini.pedido.application.port.out.NumeradorDePedidos;
 import com.ruandiego.mini.pedido.application.port.out.Outbox;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository;
 import com.ruandiego.mini.pedido.application.port.out.PublicadorEventos;
@@ -31,6 +33,15 @@ class EmMemoriaPassaNosContratosTest {
         @Override
         protected Outbox outbox() {
             return outbox;
+        }
+    }
+
+    static class Numerador extends NumeradorDePedidosContrato {
+        private final NumeradorDePedidosEmMemoria numerador = new NumeradorDePedidosEmMemoria();
+
+        @Override
+        protected NumeradorDePedidos numerador() {
+            return numerador;
         }
     }
 
