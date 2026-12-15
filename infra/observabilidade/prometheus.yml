@@ -19,3 +19,12 @@ scrape_configs:
         labels: { servico: pagamento-service }
       - targets: ["host.docker.internal:8085"]
         labels: { servico: estoque-service }
+
+  # Tamanho de cada fila do RabbitMQ (o plugin rabbitmq_prometheus vem ligado na imagem `management`). O endpoint
+  # `detailed` é o que separa por fila; serve ao alerta de mensagem parada na DLQ.
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: ["rabbitmq:15692"]

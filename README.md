@@ -81,6 +81,8 @@ docker compose -f infra/docker-compose.yml --profile observabilidade up -d
 - O `bootRun` de cada serviço já sobe com o OpenTelemetry Java agent (`build/otel/opentelemetry-javaagent.jar`). Para rodar o jar direto, use `java -javaagent:<serviço>/bootstrap/build/otel/opentelemetry-javaagent.jar -jar ...`.
 - O `X-Trace-Id` da resposta é o trace id: cole no Explore do Grafana (Tempo) para ver o caminho inteiro. O trace atravessa a outbox e o RabbitMQ: o clique em "pagar" chega até a baixa no estoque.
 - Métricas de negócio: `mini_eventos_publicados_total{tipo}` (pedidos criados, pagamentos aprovados e recusados...) e `mini_reservas_expiradas_total`.
+- Alertas em `infra/observabilidade/grafana/provisioning/alerting/alertas.yaml` (no Grafana: Alerting > Alert rules): serviço fora do ar, mais de 5% de respostas 5xx, p95 acima de 1 s e mensagem parada numa DLQ. Este último é o que mostra um evento que um serviço não conseguiu processar. Localmente eles só aparecem na tela: não há e-mail nem Slack configurado.
+- Para ver tudo com as telas no ar, suba a stack do shell com `OBSERVABILIDADE=true` (`pnpm e2e:stack` em `mini-ecommerce-shell`): ela liga o agent nos jars.
 - Os dashboards saem de `infra/observabilidade/grafana/gerar-dashboards.mjs`. Mudou o gerador? Rode `node infra/observabilidade/grafana/gerar-dashboards.mjs` e reinicie o Grafana.
 
 Para conferir que o usuário de um serviço não lê o schema de outro (ADR-0003), com a infra no ar:
