@@ -1,0 +1,94 @@
+# Alertas do Grafana (Alerting > Alert rules, pasta "Mini E-commerce"). No ambiente local eles só aparecem na tela:
+# não há contact point (e-mail, Slack) configurado. Editar pela interface não persiste: altere aqui e reinicie o Grafana.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: mini-ecommerce
+    folder: Mini E-commerce
+    interval: 30s
+    rules:
+      - uid: mini-servico-fora
+        title: Serviço fora do ar
+        condition: C
+        for: 1m
+        # `up` existe para todo alvo configurado, mesmo caído; sem dado nenhum é o Prometheus que está fora.
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severidade: critica }
+        annotations:
+          summary: "{{ $labels.servico }} não responde ao Prometheus há 1 minuto"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'up{job="mini"}' }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: A, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+
+      - uid: mini-erros-5xx
+        title: Mais de 5% de respostas 5xx
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: { severidade: alta }
+        annotations:
+          summary: "{{ $labels.servico }}: {{ humanizePercentage $values.A.Value }} das respostas são erro do servidor"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum by (servico) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+                / sum by (servico) (rate(http_server_requests_seconds_count[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0.05] } }] }
+
+      - uid: mini-p95-alto
+        title: p95 acima de 1 segundo
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severidade: media }
+        annotations:
+          summary: "{{ $labels.servico }}: 5% das requisições levam mais de {{ humanizeDuration $values.A.Value }}"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                histogram_quantile(0.95, sum by (le, servico)
+                (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])))
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [1] } }] }
+
+      # O mais importante numa arquitetura de eventos: mensagem na DLQ é um evento que um serviço não conseguiu
+      # processar depois de 3 tentativas. Nada quebra na tela, mas os dados dos serviços ficam diferentes.
+      - uid: mini-mensagem-na-dlq
+        title: Mensagem parada na DLQ
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severidade: critica }
+        annotations:
+          summary: "{{ $labels.queue }} tem {{ $values.A.Value }} mensagem(ns) que o consumidor não conseguiu processar"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'sum by (queue) (rabbitmq_detailed_queue_messages_ready{queue=~".+[.]dlq"})' }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }
