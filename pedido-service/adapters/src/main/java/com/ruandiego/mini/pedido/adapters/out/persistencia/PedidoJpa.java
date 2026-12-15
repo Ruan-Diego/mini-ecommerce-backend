@@ -47,6 +47,12 @@ class PedidoJpa {
     @Column(name = "frete_prazo_dias", nullable = false)
     private int fretePrazoDias;
 
+    @Column(name = "cupom_codigo", length = 40)
+    private String cupomCodigo;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal desconto;
+
     @Column(name = "end_destinatario", nullable = false, length = 120)
     private String endDestinatario;
 
@@ -124,6 +130,19 @@ class PedidoJpa {
         this.codigoRastreio = codigoRastreio;
         this.itens.clear();
         this.itens.addAll(novosItens);
+    }
+
+    void preencherDesconto(String cupomCodigo, BigDecimal desconto) {
+        this.cupomCodigo = cupomCodigo;
+        this.desconto = desconto;
+    }
+
+    String getCupomCodigo() {
+        return cupomCodigo;
+    }
+
+    BigDecimal getDesconto() {
+        return desconto;
     }
 
     String getId() {

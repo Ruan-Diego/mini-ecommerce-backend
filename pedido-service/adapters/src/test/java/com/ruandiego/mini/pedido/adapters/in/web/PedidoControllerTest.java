@@ -1,6 +1,7 @@
 package com.ruandiego.mini.pedido.adapters.in.web;
 
 import com.ruandiego.mini.kernel.Dinheiro;
+import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.PedidoRepositoryEmMemoria;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
@@ -41,6 +42,8 @@ class PedidoControllerTest {
     private OutboxEmMemoria outbox;
     @Autowired
     private PedidoEmMemoria.CatalogoDeTeste catalogo;
+    @Autowired
+    private CupomConsultaEmMemoria cupons;
 
     @BeforeEach
     void cenario() {
@@ -48,6 +51,8 @@ class PedidoControllerTest {
         outbox.limpar();
         catalogo.limpar();
         catalogo.foraDoAr = false;
+        cupons.limpar();
+        cupons.cadastrar("BEMVINDO", Dinheiro.de("40.00"));
         catalogo.cadastrar(new CatalogoConsulta.Produto(TECLADO, "Teclado", Dinheiro.de("200.00")));
     }
 
@@ -88,6 +93,25 @@ class PedidoControllerTest {
                 .andExpect(jsonPath("$.frete.valor").value(0.0))
                 .andExpect(jsonPath("$.total").value(400.00))
                 .andExpect(jsonPath("$.endereco.cep").value("01310100"));
+    }
+
+    @Test
+    void cupomDescontaOPedidoESemCupomODescontoEhZero() throws Exception {
+        String base = corpo(TECLADO.toString(), "200.00", "01310-100", "padrao");
+        String comCupom = base.substring(0, base.lastIndexOf('}')) + ",\"cupom\":{\"codigo\":\"BEMVINDO\",\"descontoVisto\":%s}}";
+
+        mvc.perform(como("ana", post("/pedidos")).contentType(MediaType.APPLICATION_JSON).content(comCupom.formatted("40.00")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.subtotal").value(400.00))
+                .andExpect(jsonPath("$.cupom").value("BEMVINDO"))
+                .andExpect(jsonPath("$.desconto").value(40.00))
+                .andExpect(jsonPath("$.total").value(360.00));
+        mvc.perform(como("ana", post("/pedidos")).contentType(MediaType.APPLICATION_JSON).content(comCupom.formatted("399.00")))
+                .andExpect(status().isConflict());
+        mvc.perform(como("ana", post("/pedidos")).contentType(MediaType.APPLICATION_JSON).content(base))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cupom").doesNotExist())
+                .andExpect(jsonPath("$.desconto").value(0.0));
     }
 
     @Test

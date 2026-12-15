@@ -59,6 +59,9 @@ pedido:
   # API do catalogo-service, de onde vêm nome e preço dos produtos.
   catalogo:
     url: ${CATALOGO_URL:http://localhost:8081}
+  # API do carrinho-service, dono da regra dos cupons.
+  carrinho:
+    url: ${CARRINHO_URL:http://localhost:8082}
   outbox:
     # Intervalo entre rodadas do relay, em milissegundos.
     intervalo: 1000

@@ -59,6 +59,30 @@ class PedidoTest {
     }
 
     @Test
+    void oDescontoSaiDosItensENaoDoFrete() {
+        Pedido pedido = Pedido.criar(new ClienteId("cliente-1"), List.of(item("100.00", 2)), endereco(), frete(),
+                new Desconto("BEMVINDO", Dinheiro.de("20.00")), T0);
+
+        assertThat(pedido.subtotal()).isEqualTo(Dinheiro.de("200.00"));
+        assertThat(pedido.valorDoDesconto()).isEqualTo(Dinheiro.de("20.00"));
+        assertThat(pedido.total()).isEqualTo(Dinheiro.de("199.90"));
+        assertThat(pedido.eventosPendentes()).singleElement().isInstanceOfSatisfying(PedidoCriado.class,
+                evento -> assertThat(evento.total()).isEqualByComparingTo("199.90"));
+    }
+
+    @Test
+    void recusaDescontoMaiorQueOsItensEPedidoSemNadaAPagar() {
+        Frete gratis = new Frete("padrao", "Padrão", Dinheiro.ZERO, 7);
+
+        assertThatThrownBy(() -> Pedido.criar(new ClienteId("c"), List.of(item("10.00", 1)), endereco(), frete(),
+                new Desconto("X", Dinheiro.de("10.01")), T0)).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> Pedido.criar(new ClienteId("c"), List.of(item("10.00", 1)), endereco(), gratis,
+                new Desconto("X", Dinheiro.de("10.00")), T0)).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> new Desconto(" ", Dinheiro.de("1.00"))).isInstanceOf(RegraDeNegocioException.class);
+        assertThatThrownBy(() -> new Desconto("X", Dinheiro.ZERO)).isInstanceOf(RegraDeNegocioException.class);
+    }
+
+    @Test
     void registraPedidoCriadoAoNascer() {
         Pedido pedido = novo();
 

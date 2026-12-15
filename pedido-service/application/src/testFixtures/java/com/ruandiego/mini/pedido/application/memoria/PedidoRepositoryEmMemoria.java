@@ -76,7 +76,7 @@ public class PedidoRepositoryEmMemoria implements PedidoRepository {
     }
 
     private static Pedido copia(Pedido p) {
-        return Pedido.reconstituir(p.id(), p.clienteId(), p.itens(), p.endereco(), p.frete(), p.status(),
+        return Pedido.reconstituir(p.id(), p.clienteId(), p.itens(), p.endereco(), p.frete(), p.desconto(), p.status(),
                 p.criadoEm(), p.atualizadoEm(), p.codigoRastreio());
     }
 }

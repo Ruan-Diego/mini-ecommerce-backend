@@ -23,31 +23,45 @@ public class Pedido extends AggregateRoot {
     private final List<ItemPedido> itens;
     private final EnderecoEntrega endereco;
     private final Frete frete;
+    private final Desconto desconto;
     private final Instant criadoEm;
     private StatusPedido status;
     private Instant atualizadoEm;
     private String codigoRastreio;
 
     private Pedido(PedidoId id, ClienteId clienteId, List<ItemPedido> itens, EnderecoEntrega endereco, Frete frete,
-                   StatusPedido status, Instant criadoEm, Instant atualizadoEm) {
+                   Desconto desconto, StatusPedido status, Instant criadoEm, Instant atualizadoEm) {
         this.id = Objects.requireNonNull(id, "id");
         this.clienteId = Objects.requireNonNull(clienteId, "clienteId");
         this.endereco = Objects.requireNonNull(endereco, "endereco");
         this.frete = Objects.requireNonNull(frete, "frete");
+        this.desconto = desconto;
         this.itens = List.copyOf(itens);
         this.status = Objects.requireNonNull(status, "status");
         this.criadoEm = Objects.requireNonNull(criadoEm, "criadoEm");
         this.atualizadoEm = Objects.requireNonNull(atualizadoEm, "atualizadoEm");
     }
 
-    /** Cria um pedido novo. Registra {@link PedidoCriado}. */
+    /** Cria um pedido sem cupom. */
     public static Pedido criar(ClienteId clienteId, List<ItemPedido> itens, EnderecoEntrega endereco, Frete frete,
                                Instant agora) {
+        return criar(clienteId, itens, endereco, frete, null, agora);
+    }
+
+    /** Cria um pedido novo. `desconto` é nulo quando não há cupom. Registra {@link PedidoCriado}. */
+    public static Pedido criar(ClienteId clienteId, List<ItemPedido> itens, EnderecoEntrega endereco, Frete frete,
+                               Desconto desconto, Instant agora) {
         if (itens == null || itens.isEmpty()) {
             throw new RegraDeNegocioException("o pedido precisa de pelo menos um item");
         }
-        Pedido pedido = new Pedido(PedidoId.novo(), clienteId, itens, endereco, frete,
+        Pedido pedido = new Pedido(PedidoId.novo(), clienteId, itens, endereco, frete, desconto,
                 StatusPedido.AGUARDANDO_PAGAMENTO, agora, agora);
+        if (pedido.valorDoDesconto().compareTo(pedido.subtotal()) > 0) {
+            throw new RegraDeNegocioException("o desconto não pode passar do subtotal dos itens");
+        }
+        if (!pedido.total().ehPositivo()) {
+            throw new RegraDeNegocioException("o pedido precisa ter um valor a pagar");
+        }
         List<PedidoCriado.Item> itensDoEvento = itens.stream()
                 .map(i -> new PedidoCriado.Item(i.produtoId().toString(), i.quantidade()))
                 .toList();
@@ -58,18 +72,18 @@ public class Pedido extends AggregateRoot {
 
     /** Recria um pedido já persistido. Não registra evento: nada de novo aconteceu. */
     public static Pedido reconstituir(PedidoId id, ClienteId clienteId, List<ItemPedido> itens,
-                                      EnderecoEntrega endereco, Frete frete, StatusPedido status,
+                                      EnderecoEntrega endereco, Frete frete, Desconto desconto, StatusPedido status,
                                       Instant criadoEm, Instant atualizadoEm, String codigoRastreio) {
-        Pedido pedido = new Pedido(id, clienteId, itens, endereco, frete, status, criadoEm, atualizadoEm);
+        Pedido pedido = new Pedido(id, clienteId, itens, endereco, frete, desconto, status, criadoEm, atualizadoEm);
         pedido.codigoRastreio = codigoRastreio;
         return pedido;
     }
 
-    /** Atalho para pedido ainda não enviado (sem código de rastreio). */
+    /** Atalho para pedido sem cupom e ainda não enviado (sem código de rastreio). */
     public static Pedido reconstituir(PedidoId id, ClienteId clienteId, List<ItemPedido> itens,
                                       EnderecoEntrega endereco, Frete frete, StatusPedido status,
                                       Instant criadoEm, Instant atualizadoEm) {
-        return reconstituir(id, clienteId, itens, endereco, frete, status, criadoEm, atualizadoEm, null);
+        return reconstituir(id, clienteId, itens, endereco, frete, null, status, criadoEm, atualizadoEm, null);
     }
 
     public void marcarComoPago(Instant agora) {
@@ -127,8 +141,14 @@ public class Pedido extends AggregateRoot {
         return itens.stream().map(ItemPedido::subtotal).reduce(Dinheiro.ZERO, Dinheiro::somar);
     }
 
+    /** Itens − desconto + frete. O cupom nunca desconta o frete. */
     public Dinheiro total() {
-        return subtotal().somar(frete.valor());
+        return subtotal().subtrair(valorDoDesconto()).somar(frete.valor());
+    }
+
+    /** Zero quando não há cupom. */
+    public Dinheiro valorDoDesconto() {
+        return desconto == null ? Dinheiro.ZERO : desconto.valor();
     }
 
     public PedidoId id() {
@@ -149,6 +169,11 @@ public class Pedido extends AggregateRoot {
 
     public Frete frete() {
         return frete;
+    }
+
+    /** Nulo quando a compra foi feita sem cupom. */
+    public Desconto desconto() {
+        return desconto;
     }
 
     public StatusPedido status() {

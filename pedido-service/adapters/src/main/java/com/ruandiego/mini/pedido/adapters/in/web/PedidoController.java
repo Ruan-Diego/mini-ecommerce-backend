@@ -5,6 +5,7 @@ import com.ruandiego.mini.pedido.application.port.in.CancelarPedidoUseCase;
 import com.ruandiego.mini.pedido.application.port.in.ConsultarPedidosUseCase;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.Comando;
+import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.CupomVisto;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.ItemSolicitado;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
@@ -51,7 +52,9 @@ class PedidoController {
         EnderecoEntrega endereco = new EnderecoEntrega(e.destinatario(), e.cep(), e.logradouro(), e.numero(),
                 e.complemento(), e.bairro(), e.cidade(), e.uf());
 
-        Pedido pedido = criar.criar(new Comando(cliente(principal), itens, endereco, corpo.freteCodigo()));
+        CupomVisto cupom = corpo.cupom() == null ? null
+                : new CupomVisto(corpo.cupom().codigo(), new Dinheiro(corpo.cupom().descontoVisto()));
+        Pedido pedido = criar.criar(new Comando(cliente(principal), itens, endereco, corpo.freteCodigo(), cupom));
 
         return ResponseEntity.created(URI.create("/pedidos/" + pedido.id())).body(PedidoResposta.de(pedido));
     }

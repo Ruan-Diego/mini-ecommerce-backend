@@ -2,6 +2,7 @@ package com.ruandiego.mini.pedido.adapters.out.persistencia;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
+import com.ruandiego.mini.pedido.domain.model.Desconto;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
 import com.ruandiego.mini.pedido.domain.model.Frete;
 import com.ruandiego.mini.pedido.domain.model.ItemPedido;
@@ -31,6 +32,7 @@ final class PedidoMapper {
                 new String[]{e.destinatario(), e.cep(), e.logradouro(), e.numero(), e.complemento(), e.bairro(),
                         e.cidade(), e.uf()},
                 pedido.criadoEm(), pedido.atualizadoEm(), pedido.codigoRastreio(), itens);
+        jpa.preencherDesconto(pedido.desconto() == null ? null : pedido.desconto().cupom(), pedido.valorDoDesconto().valor());
     }
 
     static Pedido paraDominio(PedidoJpa jpa) {
@@ -43,7 +45,9 @@ final class PedidoMapper {
                 jpa.getEndCidade(), jpa.getEndUf());
         Frete frete = new Frete(jpa.getFreteCodigo(), jpa.getFreteNome(), new Dinheiro(jpa.getFreteValor()),
                 jpa.getFretePrazoDias());
+        Desconto desconto = jpa.getCupomCodigo() == null ? null
+                : new Desconto(jpa.getCupomCodigo(), new Dinheiro(jpa.getDesconto()));
         return Pedido.reconstituir(PedidoId.de(jpa.getId()), new ClienteId(jpa.getClienteId()), itens, endereco,
-                frete, jpa.getStatus(), jpa.getCriadoEm(), jpa.getAtualizadoEm(), jpa.getCodigoRastreio());
+                frete, desconto, jpa.getStatus(), jpa.getCriadoEm(), jpa.getAtualizadoEm(), jpa.getCodigoRastreio());
     }
 }

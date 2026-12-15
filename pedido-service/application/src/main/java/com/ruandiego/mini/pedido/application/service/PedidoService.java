@@ -10,10 +10,12 @@ import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase;
 import com.ruandiego.mini.pedido.application.port.in.ExpirarPedidosSemPagamentoUseCase;
 import com.ruandiego.mini.pedido.application.port.out.CalculadoraFrete;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
+import com.ruandiego.mini.pedido.application.port.out.CupomConsulta;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository;
 import com.ruandiego.mini.pedido.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.pedido.domain.RegraDeNegocioException;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
+import com.ruandiego.mini.pedido.domain.model.Desconto;
 import com.ruandiego.mini.pedido.domain.model.Frete;
 import com.ruandiego.mini.pedido.domain.model.ItemPedido;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
@@ -44,14 +46,16 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
     private final PedidoRepository pedidos;
     private final CalculadoraFrete calculadoraFrete;
     private final CatalogoConsulta catalogo;
+    private final CupomConsulta cupons;
     private final PublicadorEventos publicador;
     private final Clock relogio;
 
     public PedidoService(PedidoRepository pedidos, CalculadoraFrete calculadoraFrete, CatalogoConsulta catalogo,
-                         PublicadorEventos publicador, Clock relogio) {
+                         CupomConsulta cupons, PublicadorEventos publicador, Clock relogio) {
         this.pedidos = pedidos;
         this.calculadoraFrete = calculadoraFrete;
         this.catalogo = catalogo;
+        this.cupons = cupons;
         this.publicador = publicador;
         this.relogio = relogio;
     }
@@ -65,7 +69,8 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
         Dinheiro subtotal = itens.stream().map(ItemPedido::subtotal).reduce(Dinheiro.ZERO, Dinheiro::somar);
         Frete frete = escolherFrete(comando.endereco().cep(), subtotal, comando.freteCodigo());
 
-        Pedido pedido = Pedido.criar(comando.cliente(), itens, comando.endereco(), frete, relogio.instant());
+        Desconto desconto = conferirCupom(comando.cupom(), subtotal);
+        Pedido pedido = Pedido.criar(comando.cliente(), itens, comando.endereco(), frete, desconto, relogio.instant());
         pedidos.salvar(pedido);
         registrarEventos(pedido);
         return pedido;
@@ -140,6 +145,20 @@ public class PedidoService implements CriarPedidoUseCase, ConsultarPedidosUseCas
             registrarEventos(pedido);
         }
         return vencidos.size();
+    }
+
+    /** Mesma ideia do preço: o desconto vem de quem é dono da regra, e o cliente só paga o que viu. */
+    private Desconto conferirCupom(CupomVisto visto, Dinheiro subtotal) {
+        if (visto == null) {
+            return null;
+        }
+        Dinheiro atual = cupons.desconto(visto.codigo(), subtotal).orElseThrow(() -> new ConflitoException(
+                "o cupom " + visto.codigo() + " não vale mais para esta compra; revise o carrinho"));
+        if (!atual.equals(visto.descontoVisto())) {
+            throw new ConflitoException("o desconto do cupom " + visto.codigo() + " mudou de " + visto.descontoVisto()
+                    + " para " + atual + "; revise o carrinho");
+        }
+        return new Desconto(visto.codigo(), atual);
     }
 
     private Frete escolherFrete(String cep, Dinheiro subtotal, String codigo) {
