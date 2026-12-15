@@ -5,14 +5,17 @@ import com.ruandiego.mini.pedido.application.ConflitoException;
 import com.ruandiego.mini.pedido.application.NaoEncontradoException;
 import com.ruandiego.mini.pedido.application.memoria.CalculadoraFreteEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.CatalogoConsultaEmMemoria;
+import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.PedidoRepositoryEmMemoria;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.Comando;
+import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.CupomVisto;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.ItemSolicitado;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
 import com.ruandiego.mini.pedido.domain.RegraDeNegocioException;
 import com.ruandiego.mini.pedido.domain.TransicaoDeStatusInvalida;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
+import com.ruandiego.mini.pedido.domain.model.Desconto;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
@@ -40,7 +43,8 @@ class PedidoServiceTest {
     private final PedidoRepositoryEmMemoria pedidos = new PedidoRepositoryEmMemoria();
     private final CatalogoConsultaEmMemoria catalogo = new CatalogoConsultaEmMemoria();
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
-    private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(), catalogo, outbox,
+    private final CupomConsultaEmMemoria cupons = new CupomConsultaEmMemoria();
+    private final PedidoService service = new PedidoService(pedidos, new CalculadoraFreteEmMemoria(), catalogo, cupons, outbox,
             Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private final ProdutoId teclado = new ProdutoId(UUID.randomUUID());
@@ -127,6 +131,36 @@ class PedidoServiceTest {
     void recusaPedidoSemItens() {
         assertThatThrownBy(() -> service.criar(new Comando(ANA, List.of(), endereco(), "padrao")))
                 .isInstanceOf(RegraDeNegocioException.class);
+    }
+
+    // ---- cupom ----
+
+    private Comando comCupom(String codigo, String descontoVisto) {
+        return new Comando(ANA, List.of(item(teclado, 1, "200.00")), endereco(), "padrao",
+                new CupomVisto(codigo, Dinheiro.de(descontoVisto)));
+    }
+
+    @Test
+    void oDescontoDoPedidoVemDeQuemEhDonoDoCupom() {
+        cupons.cadastrar("BEMVINDO", Dinheiro.de("20.00"));
+
+        Pedido pedido = service.criar(comCupom("BEMVINDO", "20.00"));
+
+        assertThat(pedido.desconto()).isEqualTo(new Desconto("BEMVINDO", Dinheiro.de("20.00")));
+        assertThat(pedido.total()).isEqualTo(pedido.subtotal().subtrair(Dinheiro.de("20.00")).somar(pedido.frete().valor()));
+    }
+
+    @Test
+    void descontoInventadoPeloNavegadorOuCupomQueNaoValeMaisEhConflitoENadaEhCriado() {
+        cupons.cadastrar("BEMVINDO", Dinheiro.de("20.00"));
+
+        assertThatThrownBy(() -> service.criar(comCupom("BEMVINDO", "199.00")))
+                .isInstanceOf(ConflitoException.class).hasMessageContaining("mudou de R$ 199,00 para R$ 20,00");
+        assertThatThrownBy(() -> service.criar(comCupom("VENCIDO", "20.00")))
+                .isInstanceOf(ConflitoException.class).hasMessageContaining("não vale mais");
+
+        assertThat(pedidos.listarPorCliente(ANA)).isEmpty();
+        assertThat(outbox.tiposGravados()).isEmpty();
     }
 
     // ---- consultar ----

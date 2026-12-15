@@ -8,6 +8,7 @@ import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.application.memoria.CatalogoConsultaEmMemoria;
+import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
@@ -45,7 +46,7 @@ import java.util.UUID;
 /**
  * Verificação do provider: o pedido-service cumpre os contratos dos microfrontends em contratos/pacts
  * (ADR-0005)? Sobe o serviço inteiro (HTTP real, MySQL e RabbitMQ em container) e repete cada interação.
- * O catálogo (outro serviço) vira o adapter em memória; o frete é o fixo (padrão da configuração).
+ * O catálogo e os cupons (outros serviços) viram os adapters em memória; o frete é o fixo (padrão da configuração).
  */
 @Provider("pedido-service")
 @PactFolder("../../contratos/pacts")
@@ -68,6 +69,8 @@ class ContratoPactTest {
 
     @Autowired
     private CatalogoConsultaEmMemoria catalogo;
+    @Autowired
+    private CupomConsultaEmMemoria cupons;
     @Autowired
     private PedidoRepository pedidos;
     @Autowired
@@ -92,6 +95,12 @@ class ContratoPactTest {
     @State("o produto 11111111-1111-4111-8111-111111111111 custa 100,00 no catálogo")
     void produtoNoCatalogo() {
         limpar();
+    }
+
+    @State("o produto 11111111-1111-4111-8111-111111111111 custa 100,00 e o cupom BEMVINDO desconta 20,00")
+    void produtoECupom() {
+        limpar();
+        cupons.cadastrar("BEMVINDO", Dinheiro.de("20.00"));
     }
 
     @State("existe o pedido 22222222-2222-4222-8222-222222222222 do cliente logado")
@@ -154,7 +163,7 @@ class ContratoPactTest {
         pedidos.salvar(Pedido.reconstituir(id, new ClienteId(cliente),
                 List.of(new ItemPedido(PRODUTO, "Esfera Chrome", Dinheiro.de("100.00"), 2)),
                 new EnderecoEntrega("Ana Souza", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
-                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), status, criadoEm, criadoEm,
+                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), null, status, criadoEm, criadoEm,
                 status == StatusPedido.ENVIADO ? "BR123456789" : null));
     }
 
@@ -163,6 +172,7 @@ class ContratoPactTest {
         jdbc.update("DELETE FROM outbox");
         jdbc.update("DELETE FROM item_pedido");
         jdbc.update("DELETE FROM pedido");
+        cupons.limpar();
         catalogo.limpar();
         catalogo.cadastrar(new CatalogoConsulta.Produto(PRODUTO, "Esfera Chrome", Dinheiro.de("100.00")));
     }
@@ -200,6 +210,13 @@ class ContratoPactTest {
         @Primary
         CatalogoConsultaEmMemoria catalogoEmMemoria() {
             return new CatalogoConsultaEmMemoria();
+        }
+
+        /** Os cupons são do carrinho-service. */
+        @Bean
+        @Primary
+        CupomConsultaEmMemoria cuponsEmMemoria() {
+            return new CupomConsultaEmMemoria();
         }
     }
 }

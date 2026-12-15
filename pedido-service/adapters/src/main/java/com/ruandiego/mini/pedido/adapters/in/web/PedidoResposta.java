@@ -8,9 +8,13 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-/** Pedido como o REST o devolve. Valores em reais como número; datas em ISO-8601 (UTC). */
+/**
+ * Pedido como o REST o devolve. Valores em reais como número; datas em ISO-8601 (UTC).
+ * Sem cupom, `cupom` é nulo e `desconto` é zero. `total` = subtotal − desconto + frete.
+ */
 record PedidoResposta(String id, String status, List<Item> itens, Endereco endereco, FreteResposta frete,
-                      BigDecimal subtotal, BigDecimal total, String codigoRastreio, Instant criadoEm,
+                      BigDecimal subtotal, String cupom, BigDecimal desconto, BigDecimal total, String codigoRastreio,
+                      Instant criadoEm,
                       Instant atualizadoEm) {
 
     record Item(String produtoId, String nome, BigDecimal precoUnitario, int quantidade, BigDecimal subtotal) {
@@ -30,10 +34,15 @@ record PedidoResposta(String id, String status, List<Item> itens, Endereco ender
         }
     }
 
+    static String codigoDoCupom(Pedido pedido) {
+        return pedido.desconto() == null ? null : pedido.desconto().cupom();
+    }
+
     static PedidoResposta de(Pedido pedido) {
         return new PedidoResposta(pedido.id().toString(), pedido.status().name(),
                 pedido.itens().stream().map(Item::de).toList(), Endereco.de(pedido.endereco()),
-                FreteResposta.de(pedido.frete()), pedido.subtotal().valor(), pedido.total().valor(),
+                FreteResposta.de(pedido.frete()), pedido.subtotal().valor(), codigoDoCupom(pedido),
+                pedido.valorDoDesconto().valor(), pedido.total().valor(),
                 pedido.codigoRastreio(), pedido.criadoEm(), pedido.atualizadoEm());
     }
 }

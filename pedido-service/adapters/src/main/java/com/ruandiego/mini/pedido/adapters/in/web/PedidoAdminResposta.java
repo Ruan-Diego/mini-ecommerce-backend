@@ -13,8 +13,8 @@ import java.util.List;
  */
 record PedidoAdminResposta(String id, String clienteId, String status, List<String> transicoesPermitidas,
                            List<PedidoResposta.Item> itens, PedidoResposta.Endereco endereco, FreteResposta frete,
-                           BigDecimal subtotal, BigDecimal total, String codigoRastreio, Instant criadoEm,
-                           Instant atualizadoEm) {
+                           BigDecimal subtotal, String cupom, BigDecimal desconto, BigDecimal total,
+                           String codigoRastreio, Instant criadoEm, Instant atualizadoEm) {
 
     static PedidoAdminResposta de(Pedido pedido) {
         List<String> transicoes = AdministrarPedidosUseCase.transicoesManuais(pedido.status()).stream()
@@ -22,7 +22,7 @@ record PedidoAdminResposta(String id, String clienteId, String status, List<Stri
         return new PedidoAdminResposta(pedido.id().toString(), pedido.clienteId().valor(), pedido.status().name(),
                 transicoes, pedido.itens().stream().map(PedidoResposta.Item::de).toList(),
                 PedidoResposta.Endereco.de(pedido.endereco()), FreteResposta.de(pedido.frete()),
-                pedido.subtotal().valor(), pedido.total().valor(), pedido.codigoRastreio(), pedido.criadoEm(),
-                pedido.atualizadoEm());
+                pedido.subtotal().valor(), PedidoResposta.codigoDoCupom(pedido), pedido.valorDoDesconto().valor(),
+                pedido.total().valor(), pedido.codigoRastreio(), pedido.criadoEm(), pedido.atualizadoEm());
     }
 }

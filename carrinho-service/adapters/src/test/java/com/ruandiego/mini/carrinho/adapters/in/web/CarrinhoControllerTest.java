@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(CarrinhoController.class)
+@WebMvcTest({CarrinhoController.class, CupomController.class})
 @Import(CarrinhoEmMemoria.class)
 class CarrinhoControllerTest {
 
@@ -77,6 +77,20 @@ class CarrinhoControllerTest {
     private ResultActions adicionarComoVisitante(ProdutoId produto, int quantidade) throws Exception {
         return mvc.perform(json(comoVisitante(post("/carrinhos/atual/itens")),
                 "{\"produtoId\":\"" + produto + "\",\"quantidade\":" + quantidade + "}"));
+    }
+
+    @Test
+    void calculaODescontoDeUmCupomSemCarrinhoNemIdentificacao() throws Exception {
+        mvc.perform(get("/cupons/dez/desconto").param("subtotal", "508.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("DEZ"))
+                .andExpect(jsonPath("$.desconto").value(50.80));
+        mvc.perform(get("/cupons/VENCIDO/desconto").param("subtotal", "508.00"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail", containsString("vencido")));
+        mvc.perform(get("/cupons/NAOEXISTE/desconto").param("subtotal", "508.00")).andExpect(status().isNotFound());
+        mvc.perform(get("/cupons/DEZ/desconto").param("subtotal", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/cupons/DEZ/desconto")).andExpect(status().isBadRequest());
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.ruandiego.mini.pedido.application.Pagina;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository.Criterios;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
+import com.ruandiego.mini.pedido.domain.model.Desconto;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
 import com.ruandiego.mini.pedido.domain.model.Frete;
 import com.ruandiego.mini.pedido.domain.model.ItemPedido;
@@ -52,6 +53,20 @@ public abstract class PedidoRepositoryContrato {
         assertThat(lido.total()).isEqualTo(Dinheiro.de("270.40"));
         assertThat(lido.criadoEm()).isEqualTo(T0);
         assertThat(lido.eventosPendentes()).isEmpty();
+    }
+
+    @Test
+    void guardaOCupomEODesconto() {
+        Pedido original = Pedido.criar(new ClienteId("cliente-1"),
+                List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Peça A", Dinheiro.de("100.00"), 2)),
+                new EnderecoEntrega("Ana Souza", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
+                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), new Desconto("BEMVINDO", Dinheiro.de("20.00")), T0);
+        pedidos().salvar(original);
+
+        Pedido lido = pedidos().buscarPorId(original.id()).orElseThrow();
+
+        assertThat(lido.desconto()).isEqualTo(new Desconto("BEMVINDO", Dinheiro.de("20.00")));
+        assertThat(lido.total()).isEqualTo(Dinheiro.de("199.90"));
     }
 
     @Test

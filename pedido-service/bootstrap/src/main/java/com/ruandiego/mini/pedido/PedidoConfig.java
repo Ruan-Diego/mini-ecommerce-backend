@@ -3,6 +3,7 @@ package com.ruandiego.mini.pedido;
 import com.ruandiego.mini.pedido.application.port.out.BrokerMensagens;
 import com.ruandiego.mini.pedido.application.port.out.CalculadoraFrete;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
+import com.ruandiego.mini.pedido.application.port.out.CupomConsulta;
 import com.ruandiego.mini.pedido.application.port.out.MensagensProcessadas;
 import com.ruandiego.mini.pedido.application.service.EstoqueEventosService;
 import com.ruandiego.mini.pedido.application.service.PagamentoEventosService;
@@ -45,8 +46,9 @@ class PedidoConfig {
     /** Implementa CriarPedido, ConsultarPedidos, CancelarPedido e CotarFrete. */
     @Bean
     PedidoService pedidoService(PedidoRepository pedidos, CalculadoraFrete calculadoraFrete, CatalogoConsulta catalogo,
-                                PublicadorEventos publicador, Clock relogio, PlatformTransactionManager transacoes) {
-        return transacional(new PedidoService(pedidos, calculadoraFrete, catalogo, publicador, relogio), transacoes);
+                                CupomConsulta cupons, PublicadorEventos publicador, Clock relogio,
+                                PlatformTransactionManager transacoes) {
+        return transacional(new PedidoService(pedidos, calculadoraFrete, catalogo, cupons, publicador, relogio), transacoes);
     }
 
     /**

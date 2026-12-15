@@ -3,6 +3,7 @@ package com.ruandiego.mini.pedido.adapters.in.web;
 import com.ruandiego.mini.pedido.adapters.out.frete.FreteFixoAdapter;
 import com.ruandiego.mini.pedido.application.ServicoIndisponivelException;
 import com.ruandiego.mini.pedido.application.memoria.CatalogoConsultaEmMemoria;
+import com.ruandiego.mini.pedido.application.memoria.CupomConsultaEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.OutboxEmMemoria;
 import com.ruandiego.mini.pedido.application.memoria.PedidoRepositoryEmMemoria;
 import com.ruandiego.mini.pedido.application.service.AdministracaoPedidosService;
@@ -55,8 +56,15 @@ class PedidoEmMemoria {
     }
 
     @Bean
-    PedidoService pedidoService(PedidoRepositoryEmMemoria pedidos, CatalogoDeTeste catalogo, OutboxEmMemoria outbox) {
-        return new PedidoService(pedidos, new FreteFixoAdapter(), catalogo, outbox, Clock.fixed(AGORA, ZoneOffset.UTC));
+    CupomConsultaEmMemoria cupons() {
+        return new CupomConsultaEmMemoria();
+    }
+
+    @Bean
+    PedidoService pedidoService(PedidoRepositoryEmMemoria pedidos, CatalogoDeTeste catalogo, CupomConsultaEmMemoria cupons,
+                                OutboxEmMemoria outbox) {
+        return new PedidoService(pedidos, new FreteFixoAdapter(), catalogo, cupons, outbox,
+                Clock.fixed(AGORA, ZoneOffset.UTC));
     }
 
     @Bean
