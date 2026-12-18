@@ -13,4 +13,11 @@ public interface ArmazenamentoImagens {
      * Quem implementa também desfaz: se a transação em que o arquivo foi guardado não confirmar, o arquivo some.
      */
     String guardar(ArquivoImagem arquivo);
+
+    /**
+     * Apaga o arquivo da URL quando ele é deste armazenamento; URL de fora (um CDN, outro site) é ignorada.
+     * Quem implementa só apaga depois que a transação confirmar: se ela for desfeita, a imagem continua no produto
+     * e o arquivo precisa continuar existindo.
+     */
+    void descartar(String url);
 }

@@ -1,7 +1,9 @@
 package com.ruandiego.mini.catalogo.application.service;
 
+import com.ruandiego.mini.catalogo.application.ArquivoImagem;
 import com.ruandiego.mini.catalogo.application.ConflitoException;
 import com.ruandiego.mini.catalogo.application.NaoEncontradoException;
+import com.ruandiego.mini.catalogo.application.memoria.ArmazenamentoImagensEmMemoria;
 import com.ruandiego.mini.catalogo.application.memoria.CategoriaRepositoryEmMemoria;
 import com.ruandiego.mini.catalogo.application.memoria.ProdutoRepositoryEmMemoria;
 import com.ruandiego.mini.catalogo.application.memoria.PublicadorEventosEmMemoria;
@@ -36,8 +38,9 @@ class AdministracaoProdutosServiceTest {
     private final ProdutoRepositoryEmMemoria produtos = new ProdutoRepositoryEmMemoria();
     private final CategoriaRepositoryEmMemoria categorias = new CategoriaRepositoryEmMemoria();
     private final PublicadorEventosEmMemoria publicador = new PublicadorEventosEmMemoria();
+    private final ArmazenamentoImagensEmMemoria armazenamento = new ArmazenamentoImagensEmMemoria();
     private final AdministracaoProdutosService service = new AdministracaoProdutosService(
-            produtos, categorias, publicador, Clock.fixed(AGORA, ZoneOffset.UTC));
+            produtos, categorias, publicador, armazenamento, Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private final Categoria esferas = salvar(Categoria.criar("Esferas", null, null));
 
@@ -131,6 +134,33 @@ class AdministracaoProdutosServiceTest {
             assertThat(salvo.nome()).isEqualTo("Esfera Chrome XL");
             assertThat(salvo.categoriaId()).isEqualTo(aneis.id());
             assertThat(publicador.publicados()).isEmpty();
+        }
+
+        @Test
+        void imagemQueSaiDaListaTemOArquivoDescartado() {
+            String fica = armazenamento.guardar(ArquivoImagem.de(ImagensProdutoServiceTest.PNG));
+            String sai = armazenamento.guardar(ArquivoImagem.de(ImagensProdutoServiceTest.PNG));
+            ProdutoId id = service.cadastrar(new CadastrarProdutoUseCase.Comando(new Sku("ESF-FOTOS"), "Esfera com fotos",
+                    null, "", Dinheiro.de("10.00"), List.of(new Imagem(fica, "Frente"), new Imagem(sai, "Lado"), FOTO),
+                    esferas.id()));
+
+            // A que fica muda só o texto alternativo; a de fora (FOTO) sai, mas não é deste armazenamento.
+            service.atualizar(new AtualizarProdutoUseCase.Comando(id, "Esfera com fotos", "", Dinheiro.de("10.00"),
+                    List.of(new Imagem(fica, "Frente, de perto")), esferas.id()));
+
+            assertThat(armazenamento.guardados()).containsOnlyKeys(fica);
+        }
+
+        @Test
+        void atualizacaoRecusadaNaoDescartaNada() {
+            String foto = armazenamento.guardar(ArquivoImagem.de(ImagensProdutoServiceTest.PNG));
+            ProdutoId id = service.cadastrar(new CadastrarProdutoUseCase.Comando(new Sku("ESF-FOTO"), "Esfera com foto",
+                    null, "", Dinheiro.de("10.00"), List.of(new Imagem(foto, "Frente")), esferas.id()));
+
+            assertThatThrownBy(() -> service.atualizar(new AtualizarProdutoUseCase.Comando(id, "Esfera com foto", "",
+                    Dinheiro.ZERO, List.of(), esferas.id()))).isInstanceOf(RegraDeNegocioException.class);
+
+            assertThat(armazenamento.guardados()).containsOnlyKeys(foto);
         }
 
         @Test

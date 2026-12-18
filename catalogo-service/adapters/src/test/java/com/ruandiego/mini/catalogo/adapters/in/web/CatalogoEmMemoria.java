@@ -50,8 +50,9 @@ class CatalogoEmMemoria {
     @Bean
     AdministracaoProdutosService administracao(ProdutoRepositoryEmMemoria produtos,
                                                CategoriaRepositoryEmMemoria categorias,
-                                               PublicadorEventosEmMemoria publicador) {
-        return new AdministracaoProdutosService(produtos, categorias, publicador,
+                                               PublicadorEventosEmMemoria publicador,
+                                               ArmazenamentoImagensEmMemoria armazenamento) {
+        return new AdministracaoProdutosService(produtos, categorias, publicador, armazenamento,
                 Clock.fixed(Instant.parse("2026-11-19T12:00:00Z"), ZoneOffset.UTC));
     }
 

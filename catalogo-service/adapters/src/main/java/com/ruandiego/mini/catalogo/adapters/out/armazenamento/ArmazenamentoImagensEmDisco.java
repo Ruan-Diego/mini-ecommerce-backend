@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Adapter real do ArmazenamentoImagens: grava no disco local, com nome aleatório (UUID + extensão do tipo
@@ -29,6 +30,7 @@ import java.util.UUID;
 public class ArmazenamentoImagensEmDisco implements ArmazenamentoImagens {
 
     private static final Logger LOG = LoggerFactory.getLogger(ArmazenamentoImagensEmDisco.class);
+    private static final Pattern NOME_SIMPLES = Pattern.compile("[A-Za-z0-9-]+\\.[a-z]+");
 
     private final Path diretorio;
     private final String urlPublica;
@@ -53,6 +55,45 @@ public class ArmazenamentoImagensEmDisco implements ArmazenamentoImagens {
         return urlPublica + "/" + nome;
     }
 
+    @Override
+    public void descartar(String url) {
+        Path arquivo = arquivoDaUrl(url);
+        if (arquivo == null) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            apagar(arquivo, "fora de transação");
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                apagar(arquivo, "depois do commit");
+            }
+        });
+    }
+
+    /**
+     * Só aceita "url-publica/nome" com um nome simples, como os que o guardar cria: uma URL com "../" nunca vira
+     * caminho fora da pasta, e uma URL de outro site nunca apaga arquivo daqui.
+     */
+    private Path arquivoDaUrl(String url) {
+        String prefixo = urlPublica + "/";
+        if (url == null || !url.startsWith(prefixo)) {
+            return null;
+        }
+        String nome = url.substring(prefixo.length());
+        return NOME_SIMPLES.matcher(nome).matches() ? diretorio.resolve(nome) : null;
+    }
+
+    private static void apagar(Path arquivo, String quando) {
+        try {
+            Files.deleteIfExists(arquivo);
+        } catch (IOException e) {
+            LOG.warn("a imagem {} não pôde ser apagada ({})", arquivo, quando, e);
+        }
+    }
+
     private static void apagarSeATransacaoForDesfeita(Path arquivo) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
@@ -61,13 +102,8 @@ public class ArmazenamentoImagensEmDisco implements ArmazenamentoImagens {
             @Override
             public void afterCompletion(int status) {
                 // STATUS_UNKNOWN (a conexão caiu no commit) mantém o arquivo: órfão é melhor do que imagem quebrada.
-                if (status != STATUS_ROLLED_BACK) {
-                    return;
-                }
-                try {
-                    Files.deleteIfExists(arquivo);
-                } catch (IOException e) {
-                    LOG.warn("a transação foi desfeita, mas a imagem {} não pôde ser apagada", arquivo, e);
+                if (status == STATUS_ROLLED_BACK) {
+                    apagar(arquivo, "a transação foi desfeita");
                 }
             }
         });
