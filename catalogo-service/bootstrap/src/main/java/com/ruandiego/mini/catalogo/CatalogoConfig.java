@@ -47,9 +47,9 @@ class CatalogoConfig {
     /** Implementa CadastrarProduto, AtualizarProduto, DesativarProduto e ReativarProduto. */
     @Bean
     AdministracaoProdutosService administracaoProdutos(ProdutoRepository produtos, CategoriaRepository categorias,
-                                                       PublicadorEventos publicador, Clock relogio,
-                                                       PlatformTransactionManager transacoes) {
-        return transacional(new AdministracaoProdutosService(produtos, categorias, publicador, relogio),
+                                                       PublicadorEventos publicador, ArmazenamentoImagens armazenamento,
+                                                       Clock relogio, PlatformTransactionManager transacoes) {
+        return transacional(new AdministracaoProdutosService(produtos, categorias, publicador, armazenamento, relogio),
                 transacoes, false);
     }
 
