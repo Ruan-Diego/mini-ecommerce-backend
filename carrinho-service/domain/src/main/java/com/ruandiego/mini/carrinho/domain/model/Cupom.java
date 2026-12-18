@@ -53,6 +53,16 @@ public record Cupom(String codigo, Tipo tipo, BigDecimal valor, Instant validoAt
         return !vencido(agora) && subtotal.compareTo(valorMinimo) >= 0;
     }
 
+    /** Como {@link #aplicavelA}, mas explica o motivo quando o cupom não vale. */
+    public void exigirAplicavelA(Dinheiro subtotal, Instant agora) {
+        if (vencido(agora)) {
+            throw new RegraDeNegocioException("cupom " + codigo + " vencido");
+        }
+        if (subtotal.compareTo(valorMinimo) < 0) {
+            throw new RegraDeNegocioException("cupom " + codigo + " exige subtotal mínimo de " + valorMinimo);
+        }
+    }
+
     /** Desconto em reais sobre o subtotal. Nunca passa do subtotal (o carrinho não fica negativo). */
     public Dinheiro descontoSobre(Dinheiro subtotal) {
         Dinheiro bruto = tipo == Tipo.PERCENTUAL

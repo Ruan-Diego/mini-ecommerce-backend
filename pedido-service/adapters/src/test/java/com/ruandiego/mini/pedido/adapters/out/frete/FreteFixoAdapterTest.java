@@ -14,7 +14,7 @@ class FreteFixoAdapterTest {
 
     @Test
     void oferecePadraoEExpressoComPrecosFixos() {
-        List<Frete> opcoes = calculadora.cotar("01310100", Dinheiro.de("100.00"));
+        List<Frete> opcoes = calculadora.cotar("01310100", Dinheiro.de("100.00"), List.of());
 
         assertThat(opcoes).extracting(Frete::codigo).containsExactly("padrao", "expresso");
         assertThat(opcoes.get(0).valor()).isEqualTo(Dinheiro.de("19.90"));
@@ -25,12 +25,12 @@ class FreteFixoAdapterTest {
 
     @Test
     void padraoFicaGratisAPartirDe299Reais() {
-        assertThat(calculadora.cotar("01310100", Dinheiro.de("298.99")).get(0).valor()).isEqualTo(Dinheiro.de("19.90"));
-        assertThat(calculadora.cotar("01310100", Dinheiro.de("299.00")).get(0).valor()).isEqualTo(Dinheiro.ZERO);
+        assertThat(calculadora.cotar("01310100", Dinheiro.de("298.99"), List.of()).get(0).valor()).isEqualTo(Dinheiro.de("19.90"));
+        assertThat(calculadora.cotar("01310100", Dinheiro.de("299.00"), List.of()).get(0).valor()).isEqualTo(Dinheiro.ZERO);
     }
 
     @Test
     void oExpressoNuncaEhGratis() {
-        assertThat(calculadora.cotar("01310100", Dinheiro.de("5000.00")).get(1).valor()).isEqualTo(Dinheiro.de("34.90"));
+        assertThat(calculadora.cotar("01310100", Dinheiro.de("5000.00"), List.of()).get(1).valor()).isEqualTo(Dinheiro.de("34.90"));
     }
 }

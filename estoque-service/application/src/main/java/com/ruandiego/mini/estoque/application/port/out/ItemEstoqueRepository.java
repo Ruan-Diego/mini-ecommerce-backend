@@ -12,6 +12,9 @@ public interface ItemEstoqueRepository {
 
     Optional<ItemEstoque> buscar(ProdutoId produto);
 
+    /** Só leitura, sem trava. Produtos sem item cadastrado não aparecem; a ordem não é garantida. */
+    List<ItemEstoque> buscarTodos(Collection<ProdutoId> produtos);
+
     /**
      * Busca os itens existentes e os TRAVA até o fim da transação atual: quem pedir os mesmos itens espera.
      * É isso que impede duas reservas simultâneas de venderem o mesmo último item. Devolve em ordem estável

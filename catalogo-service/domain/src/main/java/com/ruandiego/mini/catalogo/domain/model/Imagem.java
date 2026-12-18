@@ -13,14 +13,14 @@ public record Imagem(String url, String textoAlternativo) {
 
     public Imagem {
         if (url == null || url.isBlank()) {
-            throw new RegraDeNegocioException("URL da imagem é obrigatória");
+            throw new RegraDeNegocioException("imagens", "URL da imagem é obrigatória");
         }
         url = url.trim();
         if (!ehHttp(url)) {
-            throw new RegraDeNegocioException("URL da imagem deve ser http(s) absoluta: " + url);
+            throw new RegraDeNegocioException("imagens", "URL da imagem deve ser http(s) absoluta: " + url);
         }
         if (textoAlternativo == null || textoAlternativo.isBlank()) {
-            throw new RegraDeNegocioException("imagem precisa de texto alternativo: " + url);
+            throw new RegraDeNegocioException("imagens", "imagem precisa de texto alternativo: " + url);
         }
         textoAlternativo = textoAlternativo.trim();
     }

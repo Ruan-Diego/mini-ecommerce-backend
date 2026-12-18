@@ -3,6 +3,7 @@ package com.ruandiego.mini.catalogo.adapters.out.persistencia;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
@@ -51,12 +52,16 @@ class ProdutoJpa {
     @OrderColumn(name = "posicao")
     private List<ImagemProdutoJpa> imagens = new ArrayList<>();
 
+    /** Nulo quando as quatro colunas são nulas. */
+    @Embedded
+    private MedidasJpa medidas;
+
     protected ProdutoJpa() {
         // exigido pelo JPA
     }
 
     ProdutoJpa(String id, String sku, String nome, String slug, String descricao, BigDecimal preco,
-               String categoriaId, boolean ativo, List<ImagemProdutoJpa> imagens) {
+               String categoriaId, boolean ativo, List<ImagemProdutoJpa> imagens, MedidasJpa medidas) {
         this.id = id;
         this.sku = sku;
         this.nome = nome;
@@ -66,6 +71,11 @@ class ProdutoJpa {
         this.categoriaId = categoriaId;
         this.ativo = ativo;
         this.imagens = new ArrayList<>(imagens);
+        this.medidas = medidas;
+    }
+
+    MedidasJpa getMedidas() {
+        return medidas;
     }
 
     String getId() {

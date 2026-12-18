@@ -118,14 +118,36 @@ class AdminProdutosControllerTest {
         corpo(post("/admin/produtos"), """
                 {"nome": "Esfera", "preco": 10, "categoriaId": "%s"}""".formatted(esferas.id()))
                 .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.campo").value("sku"))
                 .andExpect(jsonPath("$.detail", containsString("SKU")));
     }
 
     @Test
+    void regraVioladaDizOCampo() throws Exception {
+        corpo(post("/admin/produtos"), """
+                {"sku": "ESF-1", "nome": "Esfera", "preco": 0, "categoriaId": "%s"}""".formatted(esferas.id()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.campo").value("preco"));
+        corpo(post("/admin/produtos"), """
+                {"sku": "ESF-1", "nome": "%s", "preco": 10, "categoriaId": "%s"}"""
+                .formatted("x".repeat(121), esferas.id()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.campo").value("nome"));
+    }
+
+    @Test
     void campoObrigatorioFaltandoEh400() throws Exception {
+        corpo(post("/admin/produtos"), "{\"sku\": \"ESF-1\", \"nome\": \"Esfera\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campo").value("categoriaId"))
+                .andExpect(jsonPath("$.erros[0].campo").value("categoriaId"))
+                .andExpect(jsonPath("$.erros[1].campo").value("preco"))
+                .andExpect(jsonPath("$.erros[1].mensagem").value("preço é obrigatório"));
         corpo(post("/admin/produtos"), """
                 {"sku": "ESF-1", "preco": 10, "categoriaId": "%s"}""".formatted(esferas.id()))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campo").value("nome"))
+                .andExpect(jsonPath("$.detail").value("nome do produto é obrigatório"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
@@ -148,6 +170,7 @@ class AdminProdutosControllerTest {
         corpo(post("/admin/produtos"), """
                 {"sku": "ESF-1", "nome": "Esfera", "preco": 10, "categoriaId": "esferas"}""")
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campo").value("categoriaId"))
                 .andExpect(jsonPath("$.detail", containsString("categoriaId")));
     }
 
@@ -166,6 +189,43 @@ class AdminProdutosControllerTest {
         assertThat(atualizado.preco()).isEqualTo(Dinheiro.de("249.90"));
         assertThat(atualizado.imagens()).hasSize(1);
         assertThat(publicador.publicados()).hasAtLeastOneElementOfType(PrecoAlterado.class);
+    }
+
+    @Test
+    void medidasEntramSaemEAparecemNaVitrineComErroNoCampoCerto() throws Exception {
+        cadastrar("ESF-CHROME", "Esfera Chrome", "289.00");
+        Produto chrome = produtos.buscarPorSlug(new Slug("esfera-chrome")).orElseThrow();
+        String modelo = """
+                {"nome":"Esfera Chrome","preco":289.00,"categoriaId":"%s"%s}""";
+
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(),
+                ",\"medidas\":{\"alturaCm\":14,\"larguraCm\":15,\"comprimentoCm\":16,\"pesoGramas\":1200}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/admin/produtos"))
+                .andExpect(jsonPath("$.itens[0].medidas.alturaCm").value(14))
+                .andExpect(jsonPath("$.itens[0].medidas.pesoGramas").value(1200));
+
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(),
+                ",\"medidas\":{\"alturaCm\":0,\"larguraCm\":15,\"comprimentoCm\":16,\"pesoGramas\":1200}"))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.campo").value("medidas"));
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(), ",\"medidas\":{\"alturaCm\":10}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("medidas"));
+
+        corpo(put("/admin/produtos/" + chrome.id()), modelo.formatted(esferas.id(), "")).andExpect(status().isNoContent());
+        mvc.perform(get("/admin/produtos")).andExpect(jsonPath("$.itens[0].medidas").doesNotExist());
+    }
+
+    @Test
+    void listaPorIdsTrazSoOsPedidos() throws Exception {
+        cadastrar("ESF-CHROME", "Esfera Chrome", "289.00");
+        cadastrar("ESF-LIME", "Esfera Lime", "199.00");
+        String lime = produtos.buscarPorSlug(new Slug("esfera-lime")).orElseThrow().id().toString();
+
+        mvc.perform(get("/admin/produtos/por-ids").param("ids", lime + "," + java.util.UUID.randomUUID()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nome").value("Esfera Lime"));
+        mvc.perform(get("/admin/produtos/por-ids").param("ids", "abc")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -195,6 +255,18 @@ class AdminProdutosControllerTest {
         mvc.perform(delete("/admin/produtos/" + produto.id())).andExpect(status().isNoContent());
 
         assertThat(produtos.buscarPorId(produto.id()).orElseThrow().ativo()).isFalse();
+    }
+
+    @Test
+    void reativaUmProdutoDesativado() throws Exception {
+        cadastrar("ESF-CHROME", "Esfera Chrome", "289.00");
+        Produto produto = produtos.buscarPorSlug(new Slug("esfera-chrome")).orElseThrow();
+        mvc.perform(delete("/admin/produtos/" + produto.id())).andExpect(status().isNoContent());
+
+        mvc.perform(post("/admin/produtos/" + produto.id() + "/reativar")).andExpect(status().isNoContent());
+
+        assertThat(produtos.buscarPorId(produto.id()).orElseThrow().ativo()).isTrue();
+        mvc.perform(post("/admin/produtos/" + UUID.randomUUID() + "/reativar")).andExpect(status().isNotFound());
     }
 
     @Test

@@ -1,18 +1,21 @@
 package com.ruandiego.mini.pagamento.application.service;
 
 import com.ruandiego.mini.pagamento.application.ConflitoException;
+import com.ruandiego.mini.pagamento.application.Impressao;
 import com.ruandiego.mini.pagamento.application.NaoEncontradoException;
 import com.ruandiego.mini.pagamento.application.port.in.ConsultarPagamentosUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.EstornarPagamentoUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.ExpirarPixVencidosUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.IniciarPagamentoUseCase;
 import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDoGatewayUseCase;
+import com.ruandiego.mini.pagamento.application.port.out.ChavesDeIdempotencia;
 import com.ruandiego.mini.pagamento.application.port.out.EventosDoGatewayProcessados;
 import com.ruandiego.mini.pagamento.application.port.out.GatewayPagamento;
 import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
 import com.ruandiego.mini.pagamento.application.port.out.PedidosCancelados;
 import com.ruandiego.mini.pagamento.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.pagamento.domain.RegraDeNegocioException;
+import com.ruandiego.mini.pagamento.domain.model.CartaoUsado;
 import com.ruandiego.mini.pagamento.domain.model.ClienteId;
 import com.ruandiego.mini.pagamento.domain.model.MetodoPagamento;
 import com.ruandiego.mini.pagamento.domain.model.Pagamento;
@@ -38,16 +41,18 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
     private final GatewayPagamento gateway;
     private final EventosDoGatewayProcessados processados;
     private final PedidosCancelados cancelados;
+    private final ChavesDeIdempotencia chaves;
     private final PublicadorEventos publicador;
     private final Clock relogio;
 
     public PagamentoService(PagamentoRepository pagamentos, GatewayPagamento gateway,
                             EventosDoGatewayProcessados processados, PedidosCancelados cancelados,
-                            PublicadorEventos publicador, Clock relogio) {
+                            ChavesDeIdempotencia chaves, PublicadorEventos publicador, Clock relogio) {
         this.pagamentos = pagamentos;
         this.gateway = gateway;
         this.processados = processados;
         this.cancelados = cancelados;
+        this.chaves = chaves;
         this.publicador = publicador;
         this.relogio = relogio;
     }
@@ -55,13 +60,31 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
     @Override
     public Pagamento iniciar(Comando comando) {
         Instant agora = relogio.instant();
-        validarCartao(comando);
+        // Valida antes de falar com o gateway: um pedido de 4 parcelas não pode virar cobrança.
+        CartaoUsado cartao = cartaoUsado(comando);
+        PagamentoId id = PagamentoId.novo();
+        String chaveNoGateway = id.toString();
+        if (comando.chaveIdempotencia() != null) {
+            // Antes de ler ou cobrar, e na mesma transação: ver ChavesDeIdempotencia. O número do cartão fica fora da
+            // impressão: mesmo resumido, um número de cartão dá para descobrir por tentativa.
+            String impressao = Impressao.de(comando.pedido(), comando.valor(), comando.metodo(), cartao);
+            ChavesDeIdempotencia.Registro dono = chaves.reservar(comando.cliente(), comando.chaveIdempotencia(),
+                    id.valor(), impressao);
+            if (!dono.recurso().equals(id.valor())) {
+                if (!dono.impressao().equals(impressao)) {
+                    throw new RegraDeNegocioException("esta Idempotency-Key já foi usada em outro pagamento");
+                }
+                return obter(comando.cliente(), new PagamentoId(dono.recurso()));
+            }
+            chaveNoGateway = Impressao.de(comando.cliente(), comando.chaveIdempotencia());
+        }
         exigirPedidoAbertoParaPagamento(comando.pedido(), agora);
 
         Pagamento pagamento;
         if (comando.metodo() == MetodoPagamento.CARTAO) {
-            pagamento = Pagamento.cartao(comando.pedido(), comando.cliente(), comando.valor(), agora);
-            GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(comando.valor(), comando.numeroCartao());
+            pagamento = Pagamento.cartao(id, comando.pedido(), comando.cliente(), comando.valor(), cartao, agora);
+            GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(comando.valor(), comando.numeroCartao(),
+                    cartao.parcelas(), chaveNoGateway);
             pagamento.vincularTransacao(resultado.transacaoId());
             if (resultado.aprovado()) {
                 pagamento.aprovar(agora);
@@ -69,8 +92,9 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
                 pagamento.recusar(resultado.motivoRecusa(), agora);
             }
         } else {
-            pagamento = Pagamento.pix(comando.pedido(), comando.cliente(), comando.valor(), agora);
-            GatewayPagamento.CobrancaPix cobranca = gateway.gerarPix(comando.valor(), pagamento.pixExpiraEm());
+            pagamento = Pagamento.pix(id, comando.pedido(), comando.cliente(), comando.valor(), agora);
+            GatewayPagamento.CobrancaPix cobranca = gateway.gerarPix(comando.valor(), pagamento.pixExpiraEm(),
+                    chaveNoGateway);
             pagamento.vincularTransacao(cobranca.transacaoId());
             pagamento.definirCodigoPix(cobranca.codigoCopiaECola());
         }
@@ -94,15 +118,18 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
     }
 
     /**
-     * Webhook do gateway. Duas travas tornam o reenvio inofensivo: se o pagamento já está no status do evento,
+     * Webhook do gateway. Duas travas tornam o reenvio inofensivo: se o pagamento já reflete o evento,
      * nada a fazer; e o registro (transação, evento) só deixa passar a primeira entrega, mesmo se duas
      * chegarem juntas. O registro e a mudança de status estão na mesma transação.
+     *
+     * Aprovação que chega depois do encerramento (Pix pago quando o job já o tinha expirado) não é erro do
+     * gateway: o dinheiro entrou. O pagamento não volta a valer, o valor é devolvido na hora.
      */
     @Override
     public Resultado processar(String transacaoId, Evento evento) {
         Pagamento pagamento = pagamentos.buscarPorTransacao(transacaoId)
                 .orElseThrow(() -> new NaoEncontradoException("transação " + transacaoId + " não encontrada"));
-        if (pagamento.status() == statusDoEvento(evento)) {
+        if (jaReflete(pagamento.status(), evento)) {
             return Resultado.JA_PROCESSADO;
         }
         if (!processados.registrar(transacaoId, evento.name())) {
@@ -110,7 +137,14 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
         }
         Instant agora = relogio.instant();
         switch (evento) {
-            case APROVADO -> pagamento.aprovar(agora);
+            case APROVADO -> {
+                if (pagamento.status().encerradoSemCobranca()) {
+                    pagamento.devolverAprovacaoTardia(agora);
+                    gateway.estornar(pagamento.transacaoId());
+                } else {
+                    pagamento.aprovar(agora);
+                }
+            }
             case RECUSADO -> pagamento.recusar("recusado pelo gateway", agora);
             case ESTORNADO -> pagamento.estornar(agora);
         }
@@ -144,26 +178,29 @@ public class PagamentoService implements IniciarPagamentoUseCase, ConsultarPagam
         return vencidos.size();
     }
 
-    private static StatusPagamento statusDoEvento(Evento evento) {
+    /**
+     * O pagamento já está onde o evento o levaria, ou além: um estornado já passou por aprovado, e o Pix que
+     * expirou aqui é o mesmo que o gateway depois avisa como cancelado.
+     */
+    private static boolean jaReflete(StatusPagamento status, Evento evento) {
         return switch (evento) {
-            case APROVADO -> StatusPagamento.APROVADO;
-            case RECUSADO -> StatusPagamento.RECUSADO;
-            case ESTORNADO -> StatusPagamento.ESTORNADO;
+            case APROVADO -> status == StatusPagamento.APROVADO || status == StatusPagamento.ESTORNADO;
+            case RECUSADO -> status.encerradoSemCobranca();
+            case ESTORNADO -> status == StatusPagamento.ESTORNADO;
         };
     }
 
     /** O número do cartão só é conferido no formato (13 a 19 dígitos) e nunca entra em mensagem de erro. */
-    private static void validarCartao(Comando comando) {
-        if (comando.metodo() != MetodoPagamento.CARTAO) {
-            return;
+    private static CartaoUsado cartaoUsado(Comando comando) {
+        if (comando.metodo() == MetodoPagamento.CARTAO) {
+            return CartaoUsado.de(comando.numeroCartao(), comando.parcelas());
         }
-        String numero = comando.numeroCartao();
-        if (numero == null || !numero.matches("[0-9]{13,19}")) {
-            throw new RegraDeNegocioException("número do cartão deve ter de 13 a 19 dígitos");
+        if (comando.parcelas() != 1) {
+            throw new RegraDeNegocioException("o Pix é sempre à vista");
         }
+        return null;
     }
 
-    /** Pedido com pagamento aprovado, ou com Pix ainda válido, não aceita outro pagamento. */
     /**
      * Um pedido só é pago uma vez, e só enquanto está aberto. O pedido-service cancela o pedido quando um pagamento
      * é recusado (cartão recusado ou Pix expirado), então uma nova tentativa depois de uma recusa, expiração ou

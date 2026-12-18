@@ -127,7 +127,8 @@ class CatalogoIntegracaoTest {
                 .andExpect(jsonPath("$.paths['/categorias'].get").exists())
                 .andExpect(jsonPath("$.paths['/admin/produtos'].post").exists())
                 .andExpect(jsonPath("$.paths['/admin/produtos/{id}'].put").exists())
-                .andExpect(jsonPath("$.paths['/admin/produtos/{id}'].delete").exists());
+                .andExpect(jsonPath("$.paths['/admin/produtos/{id}'].delete").exists())
+                .andExpect(jsonPath("$.paths['/admin/produtos/{id}/reativar'].post").exists());
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
     }
 
@@ -244,6 +245,40 @@ class CatalogoIntegracaoTest {
 
     @Autowired
     private CategoriaRepository categorias;
+
+    /** O caminho inteiro: o aviso do estoque-service chega pelo broker e o filtro da vitrine passa a trazer o produto. */
+    @Test
+    void avisoDoEstoquePeloBrokerMudaOFiltroSoDisponiveis() throws Exception {
+        Categoria cubos = Categoria.criar("Cubos", new Slug("cubos"), null);
+        categorias.salvar(cubos);
+        ProdutoId id = cadastrar.cadastrar(new CadastrarProdutoUseCase.Comando(new Sku("CUB-01"), "Cubo Âmbar", null, "",
+                Dinheiro.de("90.00"), List.of(), cubos.id()));
+        esperarTotalDeCubosDisponiveis(0);
+
+        avisarDisponibilidade(id, true, "2026-12-15T12:00:00.5Z");
+        esperarTotalDeCubosDisponiveis(1);
+
+        avisarDisponibilidade(id, false, "2026-12-15T12:00:01Z");
+        esperarTotalDeCubosDisponiveis(0);
+
+        rabbit.convertAndSend("mini.events", "estoque.disponibilidade-alterada", "isto não é o contrato");
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(() ->
+                assertThat(rabbitAdmin.getQueueInfo("catalogo.disponibilidade.dlq").getMessageCount()).isEqualTo(1));
+    }
+
+    private void avisarDisponibilidade(ProdutoId produto, boolean emEstoque, String ocorridoEm) {
+        rabbit.send("mini.events", "estoque.disponibilidade-alterada", org.springframework.amqp.core.MessageBuilder
+                .withBody(("{\"produtoId\":\"" + produto + "\",\"emEstoque\":" + emEstoque + ",\"ocorridoEm\":\""
+                        + ocorridoEm + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                .setContentType("application/json").build());
+    }
+
+    private void esperarTotalDeCubosDisponiveis(int total) {
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(15)).untilAsserted(() ->
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/produtos")
+                                .param("categoria", "cubos").param("disponivel", "true"))
+                        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.total").value(total)));
+    }
 
     @Test
     void cadastraEObtemPeloSlug() {

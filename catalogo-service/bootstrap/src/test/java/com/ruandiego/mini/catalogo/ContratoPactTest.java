@@ -8,10 +8,12 @@ import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
 import com.ruandiego.mini.catalogo.application.port.in.CadastrarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
+import com.ruandiego.mini.catalogo.application.port.out.Disponibilidades;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import com.ruandiego.mini.catalogo.domain.model.Categoria;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
+import com.ruandiego.mini.catalogo.domain.model.Medidas;
 import com.ruandiego.mini.catalogo.domain.model.Produto;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
 import com.ruandiego.mini.catalogo.domain.model.Sku;
@@ -60,6 +62,8 @@ class ContratoPactTest {
     @Autowired
     private CategoriaRepository categorias;
     @Autowired
+    private Disponibilidades disponibilidades;
+    @Autowired
     private ProdutoRepository produtos;
     @Autowired
     private CadastrarProdutoUseCase cadastrar;
@@ -86,6 +90,16 @@ class ContratoPactTest {
     @State("existem produtos ativos na categoria esferas")
     void produtosNaCategoriaEsferas() {
         esferaChrome();
+    }
+
+    /** O disponível aparece no filtro; a esfera opala, sem saldo, é a que o filtro precisa tirar. */
+    @State("na categoria esferas, a esfera-chrome tem saldo no estoque e a esfera-opala não")
+    void soAEsferaChromeTemSaldo() {
+        esferaChrome();
+        Produto chrome = produtos.buscarPorSlug(new Slug("esfera-chrome")).orElseThrow();
+        cadastrar.cadastrar(new CadastrarProdutoUseCase.Comando(new Sku("ESF-OPALA-01"), "Esfera Opala",
+                new Slug("esfera-opala"), "Esfera de opala.", Dinheiro.de("149.00"), List.of(), chrome.categoriaId()));
+        disponibilidades.registrar(chrome.id(), true, Instant.parse("2026-12-15T12:00:00Z"));
     }
 
     @State("existe o produto ativo esfera-chrome")
@@ -115,7 +129,8 @@ class ContratoPactTest {
         categorias.salvar(Categoria.reconstituir(CATEGORIA, "Esferas", new Slug("esferas"), null));
         produtos.salvar(Produto.reconstituir(PRODUTO, new Sku("ESF-CHROME-01"), "Esfera Chrome",
                 new Slug("esfera-chrome"), "Esfera de aço polido.", Dinheiro.de("289.00"),
-                List.of(new Imagem("https://cdn.mini.dev/esfera.webp", "Esfera cromada")), CATEGORIA, true));
+                List.of(new Imagem("https://cdn.mini.dev/esfera.webp", "Esfera cromada")), CATEGORIA, true,
+                new Medidas(14, 14, 14, 1_200)));
     }
 
     @State("existem o produto ativo esfera-chrome (11111111-1111-4111-8111-111111111111) e o desativado esfera-lime")
@@ -124,7 +139,7 @@ class ContratoPactTest {
         produtos.salvar(Produto.reconstituir(ProdutoId.de("66666666-6666-4666-8666-666666666666"),
                 new Sku("ESF-LIME-01"), "Esfera Lime", new Slug("esfera-lime"), "Esfera de vidro lima.",
                 Dinheiro.de("199.00"), List.of(new Imagem("https://cdn.mini.dev/lime.webp", "Esfera lima")),
-                CATEGORIA, false));
+                CATEGORIA, false, null));
     }
 
     @State("existe a categoria esferas com o id 33333333-3333-4333-8333-333333333333")
@@ -145,6 +160,7 @@ class ContratoPactTest {
     /** Cada interação começa do zero: o estado de uma não vaza para a outra. */
     private void limpar() {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM disponibilidade_produto");
         jdbc.update("DELETE FROM imagem_produto");
         jdbc.update("DELETE FROM produto");
         jdbc.update("DELETE FROM categoria");

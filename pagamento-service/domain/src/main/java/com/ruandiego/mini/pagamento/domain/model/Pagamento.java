@@ -15,7 +15,7 @@ import java.util.Objects;
  * é imposta e o evento correspondente é registrado. Os eventos só são publicados depois do commit, via outbox.
  *
  * O número do cartão NUNCA entra aqui: o domínio guarda só o que o negócio precisa (valor, método, id da
- * transação no gateway). O número vai direto da requisição para o gateway e não é gravado em lugar nenhum.
+ * transação no gateway, os 4 últimos dígitos e as parcelas, ver {@link CartaoUsado}). O número vai direto da requisição para o gateway e não é gravado em lugar nenhum.
  */
 public class Pagamento extends AggregateRoot {
 
@@ -27,6 +27,7 @@ public class Pagamento extends AggregateRoot {
     private final ClienteId clienteId;
     private final MetodoPagamento metodo;
     private final Dinheiro valor;
+    private final CartaoUsado cartao;
     private final Instant criadoEm;
     private final Instant pixExpiraEm;
     private StatusPagamento status;
@@ -36,7 +37,7 @@ public class Pagamento extends AggregateRoot {
     private Instant atualizadoEm;
 
     private Pagamento(PagamentoId id, PedidoId pedidoId, ClienteId clienteId, MetodoPagamento metodo, Dinheiro valor,
-                      StatusPagamento status, String transacaoId, String pixCodigo, Instant pixExpiraEm,
+                      CartaoUsado cartao, StatusPagamento status, String transacaoId, String pixCodigo, Instant pixExpiraEm,
                       String motivoRecusa, Instant criadoEm, Instant atualizadoEm) {
         this.id = Objects.requireNonNull(id, "id");
         this.pedidoId = Objects.requireNonNull(pedidoId, "pedidoId");
@@ -46,6 +47,10 @@ public class Pagamento extends AggregateRoot {
         if (!valor.ehPositivo()) {
             throw new RegraDeNegocioException("o valor do pagamento deve ser maior que zero");
         }
+        if ((metodo == MetodoPagamento.CARTAO) != (cartao != null)) {
+            throw new RegraDeNegocioException("dados do cartão: obrigatórios no cartão, inexistentes no Pix");
+        }
+        this.cartao = cartao;
         this.status = Objects.requireNonNull(status, "status");
         this.transacaoId = transacaoId;
         this.pixCodigo = pixCodigo;
@@ -56,24 +61,26 @@ public class Pagamento extends AggregateRoot {
     }
 
     /** Pagamento no cartão, pendente até o gateway responder. */
-    public static Pagamento cartao(PedidoId pedidoId, ClienteId clienteId, Dinheiro valor, Instant agora) {
-        return new Pagamento(PagamentoId.novo(), pedidoId, clienteId, MetodoPagamento.CARTAO, valor,
+    public static Pagamento cartao(PagamentoId id, PedidoId pedidoId, ClienteId clienteId, Dinheiro valor,
+                                   CartaoUsado cartao, Instant agora) {
+        return new Pagamento(id, pedidoId, clienteId, MetodoPagamento.CARTAO, valor, cartao,
                 StatusPagamento.PENDENTE, null, null, null, null, agora, agora);
     }
 
     /** Pagamento por Pix, pendente por até 30 minutos. */
-    public static Pagamento pix(PedidoId pedidoId, ClienteId clienteId, Dinheiro valor, Instant agora) {
-        return new Pagamento(PagamentoId.novo(), pedidoId, clienteId, MetodoPagamento.PIX, valor,
+    public static Pagamento pix(PagamentoId id, PedidoId pedidoId, ClienteId clienteId, Dinheiro valor, Instant agora) {
+        return new Pagamento(id, pedidoId, clienteId, MetodoPagamento.PIX, valor, null,
                 StatusPagamento.PENDENTE, null, null, agora.plus(VALIDADE_DO_PIX), null, agora, agora);
     }
 
     /** Recria um pagamento já persistido. Não registra evento: nada de novo aconteceu. */
     public static Pagamento reconstituir(PagamentoId id, PedidoId pedidoId, ClienteId clienteId,
-                                         MetodoPagamento metodo, Dinheiro valor, StatusPagamento status,
+                                         MetodoPagamento metodo, Dinheiro valor, CartaoUsado cartao,
+                                         StatusPagamento status,
                                          String transacaoId, String pixCodigo, Instant pixExpiraEm,
                                          String motivoRecusa, Instant criadoEm, Instant atualizadoEm) {
-        return new Pagamento(id, pedidoId, clienteId, metodo, valor, status, transacaoId, pixCodigo, pixExpiraEm,
-                motivoRecusa, criadoEm, atualizadoEm);
+        return new Pagamento(id, pedidoId, clienteId, metodo, valor, cartao, status, transacaoId, pixCodigo,
+                pixExpiraEm, motivoRecusa, criadoEm, atualizadoEm);
     }
 
     /** Guarda o id que o gateway deu à transação. Só uma vez: é por ele que o webhook acha o pagamento. */
@@ -101,7 +108,7 @@ public class Pagamento extends AggregateRoot {
     public void aprovar(Instant agora) {
         transicionar(StatusPagamento.APROVADO, agora);
         registrar(new PagamentoAprovado(id.toString(), pedidoId.toString(), clienteId.toString(), valor.valor(),
-                transacaoId, agora));
+                transacaoId, metodo.name(), parcelas(), cartao == null ? null : cartao.finalDoNumero(), agora));
     }
 
     public void recusar(String motivo, Instant agora) {
@@ -125,7 +132,27 @@ public class Pagamento extends AggregateRoot {
                 transacaoId, motivoRecusa, agora));
     }
 
+    /** Devolve um pagamento aprovado. Recusado ou expirado não tem o que devolver: ver {@link #devolverAprovacaoTardia}. */
     public void estornar(Instant agora) {
+        if (status.encerradoSemCobranca()) {
+            throw new TransicaoDeStatusInvalida(status, StatusPagamento.ESTORNADO);
+        }
+        registrarEstorno(agora);
+    }
+
+    /**
+     * O gateway confirmou o dinheiro depois que este pagamento já tinha sido encerrado (o caso típico é o Pix pago
+     * no último segundo, com o job de expiração chegando antes do webhook). O pedido já foi cancelado por causa do
+     * encerramento, então o pagamento não volta a valer: o valor é devolvido.
+     */
+    public void devolverAprovacaoTardia(Instant agora) {
+        if (!status.encerradoSemCobranca()) {
+            throw new TransicaoDeStatusInvalida(status, StatusPagamento.ESTORNADO);
+        }
+        registrarEstorno(agora);
+    }
+
+    private void registrarEstorno(Instant agora) {
         transicionar(StatusPagamento.ESTORNADO, agora);
         registrar(new PagamentoEstornado(id.toString(), pedidoId.toString(), clienteId.toString(), valor.valor(),
                 transacaoId, agora));
@@ -162,6 +189,16 @@ public class Pagamento extends AggregateRoot {
 
     public Dinheiro valor() {
         return valor;
+    }
+
+    /** Nulo em pagamento por Pix. */
+    public CartaoUsado cartao() {
+        return cartao;
+    }
+
+    /** Pix é sempre à vista: 1 parcela. */
+    public int parcelas() {
+        return cartao == null ? 1 : cartao.parcelas();
     }
 
     public StatusPagamento status() {

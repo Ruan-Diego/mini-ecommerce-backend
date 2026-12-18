@@ -7,8 +7,9 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
 
-/** Corpo do POST /pedidos. */
+/** Corpo do POST /pedidos. `cupom` é opcional. */
 record PedidoRequisicao(@NotEmpty List<@Valid @NotNull ItemRequisicao> itens,
                         @NotNull @Valid EnderecoRequisicao endereco,
-                        @NotBlank String freteCodigo) {
+                        @NotBlank String freteCodigo,
+                        @Valid CupomRequisicao cupom) {
 }

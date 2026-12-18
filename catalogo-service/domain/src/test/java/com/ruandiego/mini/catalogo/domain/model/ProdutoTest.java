@@ -167,10 +167,12 @@ class ProdutoTest {
             Produto original = esferaChrome();
 
             Produto salvo = Produto.reconstituir(original.id(), original.sku(), original.nome(), original.slug(),
-                    original.descricao(), original.preco(), original.imagens(), original.categoriaId(), false);
+                    original.descricao(), original.preco(), original.imagens(), original.categoriaId(), false,
+                    new Medidas(12, 12, 12, 900));
 
             assertThat(salvo).isEqualTo(original);
             assertThat(salvo.visivelNaVitrine()).isFalse();
+            assertThat(salvo.medidas()).contains(new Medidas(12, 12, 12, 900));
             assertThat(salvo.eventosPendentes()).isEmpty();
         }
     }

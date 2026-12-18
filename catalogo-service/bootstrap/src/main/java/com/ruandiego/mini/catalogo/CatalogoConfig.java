@@ -6,9 +6,11 @@ import com.ruandiego.mini.catalogo.application.port.out.Outbox;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import com.ruandiego.mini.catalogo.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.catalogo.application.port.out.ArmazenamentoImagens;
+import com.ruandiego.mini.catalogo.application.port.out.Disponibilidades;
 import com.ruandiego.mini.catalogo.application.service.AdministracaoProdutosService;
 import com.ruandiego.mini.catalogo.application.service.ImagensProdutoService;
 import com.ruandiego.mini.catalogo.application.service.ConsultaCatalogoService;
+import com.ruandiego.mini.catalogo.application.service.DisponibilidadeService;
 import com.ruandiego.mini.catalogo.application.service.RelayDoOutbox;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.context.annotation.Bean;
@@ -42,13 +44,19 @@ class CatalogoConfig {
         return transacional(new ConsultaCatalogoService(produtos, categorias), transacoes, true);
     }
 
-    /** Implementa CadastrarProduto, AtualizarProduto e DesativarProduto. */
+    /** Implementa CadastrarProduto, AtualizarProduto, DesativarProduto e ReativarProduto. */
     @Bean
     AdministracaoProdutosService administracaoProdutos(ProdutoRepository produtos, CategoriaRepository categorias,
                                                        PublicadorEventos publicador, Clock relogio,
                                                        PlatformTransactionManager transacoes) {
         return transacional(new AdministracaoProdutosService(produtos, categorias, publicador, relogio),
                 transacoes, false);
+    }
+
+    /** Implementa RegistrarDisponibilidade: os avisos do estoque-service que chegam pelo RabbitMQ. */
+    @Bean
+    DisponibilidadeService disponibilidade(Disponibilidades disponibilidades, PlatformTransactionManager transacoes) {
+        return transacional(new DisponibilidadeService(disponibilidades), transacoes, false);
     }
 
     /** Implementa AdicionarImagem (upload). Transacional: a imagem entra na galeria junto com o salvamento. */

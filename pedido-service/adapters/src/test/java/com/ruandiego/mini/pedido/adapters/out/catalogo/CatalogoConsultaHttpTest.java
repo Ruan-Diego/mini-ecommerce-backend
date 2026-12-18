@@ -36,7 +36,8 @@ class CatalogoConsultaHttpTest {
                 status = 200;
                 // Campos a mais (sku, imagens...) precisam ser ignorados.
                 corpo = "{\"id\":\"" + id + "\",\"sku\":\"TEC-01\",\"nome\":\"Teclado\",\"preco\":289.9,"
-                        + "\"imagens\":[],\"ativo\":true}";
+                        + "\"imagens\":[],\"ativo\":true,"
+                        + "\"medidas\":{\"alturaCm\":5,\"larguraCm\":20,\"comprimentoCm\":45,\"pesoGramas\":900}}";
             } else if (id.equals(INATIVO.toString())) {
                 status = 404;
                 corpo = "{\"title\":\"Não encontrado\"}";
@@ -69,6 +70,7 @@ class CatalogoConsultaHttpTest {
         assertThat(produto.id()).isEqualTo(EXISTE);
         assertThat(produto.nome()).isEqualTo("Teclado");
         assertThat(produto.preco()).isEqualTo(Dinheiro.de("289.90"));
+        assertThat(produto.medidas()).isEqualTo(new com.ruandiego.mini.pedido.domain.model.Medidas(5, 20, 45, 900));
     }
 
     @Test

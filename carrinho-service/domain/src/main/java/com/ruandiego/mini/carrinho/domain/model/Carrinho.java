@@ -85,13 +85,7 @@ public class Carrinho extends AggregateRoot {
             throw new RegraDeNegocioException(
                     "o carrinho já tem o cupom " + cupom.codigo() + "; remova-o antes de aplicar outro");
         }
-        if (novo.vencido(agora)) {
-            throw new RegraDeNegocioException("cupom " + novo.codigo() + " vencido");
-        }
-        if (subtotal.compareTo(novo.valorMinimo()) < 0) {
-            throw new RegraDeNegocioException(
-                    "cupom " + novo.codigo() + " exige subtotal mínimo de " + novo.valorMinimo());
-        }
+        novo.exigirAplicavelA(subtotal, agora);
         this.cupom = novo;
     }
 

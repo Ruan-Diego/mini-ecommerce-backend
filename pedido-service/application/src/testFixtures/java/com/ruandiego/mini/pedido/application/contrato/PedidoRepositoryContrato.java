@@ -5,9 +5,12 @@ import com.ruandiego.mini.pedido.application.Pagina;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository;
 import com.ruandiego.mini.pedido.application.port.out.PedidoRepository.Criterios;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
+import com.ruandiego.mini.pedido.domain.model.Desconto;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
 import com.ruandiego.mini.pedido.domain.model.Frete;
 import com.ruandiego.mini.pedido.domain.model.ItemPedido;
+import com.ruandiego.mini.pedido.domain.model.MudancaDeStatus;
+import com.ruandiego.mini.pedido.domain.model.PagamentoDoPedido;
 import com.ruandiego.mini.pedido.domain.model.Pedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
@@ -18,6 +21,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,11 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 public abstract class PedidoRepositoryContrato {
 
     private static final Instant T0 = Instant.parse("2026-11-20T10:00:00Z");
+    /** O número é único na tabela: cada pedido do contrato usa um diferente. */
+    private static final AtomicLong NUMERO = new AtomicLong(20_000);
 
     protected abstract PedidoRepository pedidos();
 
     private static Pedido pedido(String cliente, Instant criadoEm) {
-        return Pedido.criar(new ClienteId(cliente),
+        return Pedido.criar(NUMERO.incrementAndGet(), new ClienteId(cliente),
                 List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Peça A", Dinheiro.de("100.00"), 2),
                         new ItemPedido(new ProdutoId(UUID.randomUUID()), "Peça B", Dinheiro.de("50.50"), 1)),
                 new EnderecoEntrega("Ana Souza", "01310100", "Av. Paulista", "1000", "ap 12", "Bela Vista", "São Paulo", "SP"),
@@ -44,6 +50,9 @@ public abstract class PedidoRepositoryContrato {
         Pedido lido = pedidos().buscarPorId(original.id()).orElseThrow();
 
         assertThat(lido.id()).isEqualTo(original.id());
+        assertThat(lido.numero()).isEqualTo(original.numero());
+        assertThat(lido.historico()).containsExactly(new MudancaDeStatus(StatusPedido.AGUARDANDO_PAGAMENTO, T0));
+        assertThat(lido.pagamento()).isNull();
         assertThat(lido.clienteId()).isEqualTo(original.clienteId());
         assertThat(lido.status()).isEqualTo(StatusPedido.AGUARDANDO_PAGAMENTO);
         assertThat(lido.itens()).containsExactlyElementsOf(original.itens());
@@ -52,6 +61,40 @@ public abstract class PedidoRepositoryContrato {
         assertThat(lido.total()).isEqualTo(Dinheiro.de("270.40"));
         assertThat(lido.criadoEm()).isEqualTo(T0);
         assertThat(lido.eventosPendentes()).isEmpty();
+    }
+
+    @Test
+    void guardaOCupomEODesconto() {
+        Pedido original = Pedido.criar(PedidoId.novo(), NUMERO.incrementAndGet(), new ClienteId("cliente-1"),
+                List.of(new ItemPedido(new ProdutoId(UUID.randomUUID()), "Peça A", Dinheiro.de("100.00"), 2)),
+                new EnderecoEntrega("Ana Souza", "01310100", "Av. Paulista", "1000", null, "Bela Vista", "São Paulo", "SP"),
+                new Frete("padrao", "Padrão", Dinheiro.de("19.90"), 7), new Desconto("BEMVINDO", Dinheiro.de("20.00")), T0);
+        pedidos().salvar(original);
+
+        Pedido lido = pedidos().buscarPorId(original.id()).orElseThrow();
+
+        assertThat(lido.desconto()).isEqualTo(new Desconto("BEMVINDO", Dinheiro.de("20.00")));
+        assertThat(lido.total()).isEqualTo(Dinheiro.de("199.90"));
+    }
+
+    @Test
+    void guardaOHistoricoNaOrdemEComoFoiPago() {
+        Pedido pedido = pedido("cliente-1", T0);
+        pedidos().salvar(pedido);
+        pedido.marcarComoPago(new PagamentoDoPedido("CARTAO", 3, "1112"), T0.plusSeconds(60));
+        pedidos().salvar(pedido);
+        Pedido pago = pedidos().buscarPorId(pedido.id()).orElseThrow();
+        pago.iniciarSeparacao(T0.plusSeconds(3600));
+        pedidos().salvar(pago);
+
+        Pedido lido = pedidos().buscarPorId(pedido.id()).orElseThrow();
+
+        assertThat(lido.historico()).containsExactly(
+                new MudancaDeStatus(StatusPedido.AGUARDANDO_PAGAMENTO, T0),
+                new MudancaDeStatus(StatusPedido.PAGO, T0.plusSeconds(60)),
+                new MudancaDeStatus(StatusPedido.EM_SEPARACAO, T0.plusSeconds(3600)));
+        assertThat(lido.pagamento()).isEqualTo(new PagamentoDoPedido("CARTAO", 3, "1112"));
+        assertThat(lido.itens()).containsExactlyElementsOf(pedido.itens());
     }
 
     @Test

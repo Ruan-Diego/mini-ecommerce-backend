@@ -1,6 +1,7 @@
 package com.ruandiego.mini.estoque;
 
 import com.ruandiego.mini.estoque.application.port.out.BrokerMensagens;
+import com.ruandiego.mini.estoque.application.port.out.HistoricoDeAjustes;
 import com.ruandiego.mini.estoque.application.port.out.ItemEstoqueRepository;
 import com.ruandiego.mini.estoque.application.port.out.MensagensProcessadas;
 import com.ruandiego.mini.estoque.application.port.out.Outbox;
@@ -40,9 +41,9 @@ class EstoqueConfig {
     /** Implementa Processar eventos do pedido, Consultar e Ajustar. */
     @Bean
     EstoqueService estoqueService(ItemEstoqueRepository itens, ReservaRepository reservas,
-                                  MensagensProcessadas processadas, PublicadorEventos publicador, Clock relogio,
-                                  PlatformTransactionManager transacoes) {
-        return transacional(new EstoqueService(itens, reservas, processadas, publicador, relogio), transacoes);
+                                  HistoricoDeAjustes historico, MensagensProcessadas processadas,
+                                  PublicadorEventos publicador, Clock relogio, PlatformTransactionManager transacoes) {
+        return transacional(new EstoqueService(itens, reservas, historico, processadas, publicador, relogio), transacoes);
     }
 
     @Bean

@@ -93,6 +93,7 @@ class ContratoPactTest {
     /** Cada interação começa do zero: sem pagamento e sem pedido cancelado. */
     private void limpar() {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM chave_idempotencia");
         jdbc.update("DELETE FROM pagamento");
         jdbc.update("DELETE FROM pedido_cancelado");
     }

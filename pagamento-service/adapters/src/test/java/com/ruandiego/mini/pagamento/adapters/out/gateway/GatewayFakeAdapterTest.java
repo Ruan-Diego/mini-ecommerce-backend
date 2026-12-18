@@ -17,7 +17,7 @@ class GatewayFakeAdapterTest {
     @ParameterizedTest
     @ValueSource(strings = {"4111111111111110", "4111111111111112", "4111111111111114", "4111111111111116", "4111111111111118"})
     void cartaoComFinalParAprova(String numero) {
-        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero);
+        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero, 1, "chave");
 
         assertThat(resultado.aprovado()).isTrue();
         assertThat(resultado.motivoRecusa()).isNull();
@@ -27,7 +27,7 @@ class GatewayFakeAdapterTest {
     @ParameterizedTest
     @ValueSource(strings = {"4111111111111111", "4111111111111113", "4111111111111115", "4111111111111117", "4111111111111119"})
     void cartaoComFinalImparRecusa(String numero) {
-        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero);
+        GatewayPagamento.ResultadoCartao resultado = gateway.cobrarCartao(Dinheiro.de("10.00"), numero, 1, "chave");
 
         assertThat(resultado.aprovado()).isFalse();
         assertThat(resultado.motivoRecusa()).isNotBlank().doesNotContain(numero);
@@ -35,15 +35,15 @@ class GatewayFakeAdapterTest {
 
     @Test
     void cadaCobrancaTemUmaTransacaoDiferente() {
-        String a = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112").transacaoId();
-        String b = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112").transacaoId();
+        String a = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112", 1, "chave").transacaoId();
+        String b = gateway.cobrarCartao(Dinheiro.de("10.00"), "4111111111111112", 1, "chave").transacaoId();
 
         assertThat(a).isNotEqualTo(b);
     }
 
     @Test
     void pixDevolveTransacaoECodigoCopiaECola() {
-        GatewayPagamento.CobrancaPix pix = gateway.gerarPix(Dinheiro.de("219.90"), Instant.parse("2026-11-20T10:30:00Z"));
+        GatewayPagamento.CobrancaPix pix = gateway.gerarPix(Dinheiro.de("219.90"), Instant.parse("2026-11-20T10:30:00Z"), "chave");
 
         assertThat(pix.transacaoId()).startsWith("fake-");
         assertThat(pix.codigoCopiaECola()).startsWith("00020126FAKE").contains("21990");

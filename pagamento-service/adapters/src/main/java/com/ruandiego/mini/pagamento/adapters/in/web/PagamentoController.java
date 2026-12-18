@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -43,9 +44,12 @@ class PagamentoController {
 
     /** Cartão recusado não é erro HTTP: o pagamento é criado e a resposta traz `status: RECUSADO`. */
     @PostMapping("/pagamentos")
-    ResponseEntity<PagamentoResposta> iniciar(Principal principal, @Valid @RequestBody PagamentoRequisicao corpo) {
+    ResponseEntity<PagamentoResposta> iniciar(Principal principal,
+                                              @RequestHeader(name = ChaveDeIdempotencia.CABECALHO, required = false) String chave,
+                                              @Valid @RequestBody PagamentoRequisicao corpo) {
         Pagamento pagamento = iniciar.iniciar(new Comando(cliente(principal), new PedidoId(corpo.pedidoId()),
-                new Dinheiro(corpo.valor()), corpo.metodo(), corpo.numeroCartao()));
+                new Dinheiro(corpo.valor()), corpo.metodo(), corpo.numeroCartao(),
+                corpo.parcelas() == null ? 1 : corpo.parcelas(), ChaveDeIdempotencia.ler(chave)));
         return ResponseEntity.created(URI.create("/pagamentos/" + pagamento.id())).body(PagamentoResposta.de(pagamento));
     }
 

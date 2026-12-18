@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.application.ServicoIndisponivelException;
 import com.ruandiego.mini.pedido.application.port.out.CatalogoConsulta;
+import com.ruandiego.mini.pedido.domain.model.Medidas;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -44,7 +45,7 @@ public class CatalogoConsultaHttp implements CatalogoConsulta {
             if (produto == null) {
                 throw new ServicoIndisponivelException("catálogo respondeu sem corpo", null);
             }
-            return Optional.of(new Produto(id, produto.nome(), new Dinheiro(produto.preco())));
+            return Optional.of(new Produto(id, produto.nome(), new Dinheiro(produto.preco()), produto.medidas()));
         } catch (HttpClientErrorException e) {
             if (e.getStatusCode() == HttpStatus.NOT_FOUND) {
                 return Optional.empty();
@@ -57,6 +58,6 @@ public class CatalogoConsultaHttp implements CatalogoConsulta {
 
     /** Só os campos que o pedido usa; o resto do produto é ignorado. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ProdutoJson(String nome, BigDecimal preco) {
+    record ProdutoJson(String nome, BigDecimal preco, Medidas medidas) {
     }
 }

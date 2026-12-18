@@ -215,4 +215,29 @@ class EstoqueDomainTest {
         assertThatThrownBy(() -> item.entrada(-2)).isInstanceOf(RegraDeNegocioException.class);
         assertThat(item.disponivel()).isEqualTo(3);
     }
+
+    @Test
+    void disponibilidadeSoMudaQuandoPassaPeloZero() {
+        java.time.Instant agora = java.time.Instant.parse("2026-12-15T12:00:00Z");
+        ItemEstoque item = ItemEstoque.reconstituir(new ProdutoId(java.util.UUID.randomUUID()), 3, 0);
+
+        item.reservar(2);
+        assertThat(item.disponibilidadeAlterada(agora)).isEmpty();
+
+        item.reservar(1);
+        assertThat(item.disponibilidadeAlterada(agora)).hasValueSatisfying(e -> assertThat(e.emEstoque()).isFalse());
+        assertThat(item.disponibilidadeAlterada(agora)).isEmpty(); // já foi avisado
+
+        item.liberar(1);
+        assertThat(item.disponibilidadeAlterada(agora)).hasValueSatisfying(e -> assertThat(e.emEstoque()).isTrue());
+    }
+
+    @Test
+    void itemNovoSoAvisaSeNasceComSaldo() {
+        java.time.Instant agora = java.time.Instant.parse("2026-12-15T12:00:00Z");
+        ProdutoId produto = new ProdutoId(java.util.UUID.randomUUID());
+
+        assertThat(ItemEstoque.novo(produto, 0).disponibilidadeAlterada(agora)).isEmpty();
+        assertThat(ItemEstoque.novo(produto, 1).disponibilidadeAlterada(agora)).isPresent();
+    }
 }

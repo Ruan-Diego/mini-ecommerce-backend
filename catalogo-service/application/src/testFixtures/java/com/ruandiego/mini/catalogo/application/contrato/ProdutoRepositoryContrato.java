@@ -3,11 +3,13 @@ package com.ruandiego.mini.catalogo.application.contrato;
 import com.ruandiego.mini.catalogo.application.Pagina;
 import com.ruandiego.mini.catalogo.application.port.in.BuscarProdutosUseCase.Ordem;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
+import com.ruandiego.mini.catalogo.application.port.out.Disponibilidades;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository.Criterios;
 import com.ruandiego.mini.catalogo.domain.model.Categoria;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
+import com.ruandiego.mini.catalogo.domain.model.Medidas;
 import com.ruandiego.mini.catalogo.domain.model.Produto;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
 import com.ruandiego.mini.catalogo.domain.model.Sku;
@@ -33,6 +35,9 @@ public abstract class ProdutoRepositoryContrato {
 
     /** As categorias existem antes dos produtos (no banco há chave estrangeira). */
     protected abstract CategoriaRepository categorias();
+
+    /** O que o estoque-service avisou: o filtro "só disponíveis" da busca lê daqui. */
+    protected abstract Disponibilidades disponibilidades();
 
     private CategoriaId esferas;
     private CategoriaId aneis;
@@ -158,12 +163,83 @@ public abstract class ProdutoRepositoryContrato {
     void pagina() {
         vitrine();
 
-        Pagina<Produto> segunda = produtos().buscar(new Criterios(null, Set.of(), null, null, true, Ordem.NOME, 1, 2));
+        Pagina<Produto> segunda = produtos().buscar(new Criterios(null, Set.of(), null, null, true, false, Ordem.NOME, 1, 2));
 
         assertThat(nomes(segunda)).containsExactly("Esfera Lime");
         assertThat(segunda.total()).isEqualTo(3);
         assertThat(segunda.totalPaginas()).isEqualTo(2);
         assertThat(segunda.pagina()).isEqualTo(1);
+    }
+
+    @Test
+    void guardaEApagaAsMedidas() {
+        Produto chrome = produto("ESF-CHROME", "Esfera Chrome", "289.00", esferas, true);
+        assertThat(produtos().buscarPorId(chrome.id()).orElseThrow().medidas()).isEmpty();
+
+        chrome.definirMedidas(new Medidas(14, 15, 16, 1_250));
+        salvar(chrome);
+        assertThat(produtos().buscarPorId(chrome.id()).orElseThrow().medidas()).contains(new Medidas(14, 15, 16, 1_250));
+
+        chrome.definirMedidas(null);
+        salvar(chrome);
+        assertThat(produtos().buscarPorId(chrome.id()).orElseThrow().medidas()).isEmpty();
+    }
+
+    // ---- disponibilidade ----
+
+    private static final Instant MEIO_DIA = Instant.parse("2026-12-15T12:00:00Z");
+
+    private static Criterios soDisponiveis(int pagina, int tamanho) {
+        return new Criterios(null, Set.of(), null, null, true, true, Ordem.NOME, pagina, tamanho);
+    }
+
+    @Test
+    void soDisponiveisTrazQuemTemSaldoEOTotalAcompanha() {
+        Produto chrome = produto("ESF-CHROME", "Esfera Chrome", "289.00", esferas, true);
+        Produto lime = produto("ESF-LIME", "Esfera Lime", "199.00", esferas, true);
+        produto("ANL-IRIS", "Anel Íris", "219.00", aneis, true); // sem aviso do estoque: nunca teve saldo
+        Produto clay = produto("ANL-CLAY", "Anel Clay", "99.00", aneis, false); // desativado
+        disponibilidades().registrar(chrome.id(), true, MEIO_DIA);
+        disponibilidades().registrar(lime.id(), false, MEIO_DIA);
+        disponibilidades().registrar(clay.id(), true, MEIO_DIA);
+
+        Pagina<Produto> pagina = produtos().buscar(soDisponiveis(0, 24));
+
+        assertThat(nomes(pagina)).containsExactly("Esfera Chrome");
+        assertThat(pagina.total()).isEqualTo(1);
+
+        disponibilidades().registrar(lime.id(), true, MEIO_DIA.plusSeconds(1));
+        Pagina<Produto> segunda = produtos().buscar(soDisponiveis(1, 1));
+        assertThat(nomes(segunda)).containsExactly("Esfera Lime");
+        assertThat(segunda.total()).isEqualTo(2);
+    }
+
+    @Test
+    void avisoAtrasadoOuRepetidoNaoDesfazOMaisNovo() {
+        ProdutoId orbe = new ProdutoId(java.util.UUID.randomUUID()); // o aviso pode chegar antes do produto
+        assertThat(disponibilidades().emEstoque(orbe)).isFalse();
+
+        disponibilidades().registrar(orbe, true, MEIO_DIA);
+        disponibilidades().registrar(orbe, false, MEIO_DIA.plusSeconds(10));
+        assertThat(disponibilidades().emEstoque(orbe)).isFalse();
+
+        disponibilidades().registrar(orbe, true, MEIO_DIA); // a primeira mensagem, entregue de novo
+        disponibilidades().registrar(orbe, true, MEIO_DIA.plusSeconds(9));
+        assertThat(disponibilidades().emEstoque(orbe)).isFalse();
+
+        disponibilidades().registrar(orbe, true, MEIO_DIA.plusSeconds(20));
+        assertThat(disponibilidades().emEstoque(orbe)).isTrue();
+    }
+
+    @Test
+    void buscaPorIdsTrazTambemOsDesativadosEIgnoraDesconhecidos() {
+        Produto chrome = produto("ESF-CHROME", "Esfera Chrome", "289.00", esferas, true);
+        Produto clay = produto("ANL-CLAY", "Anel Clay", "99.00", aneis, false);
+        produto("ANL-IRIS", "Anel Íris", "219.00", aneis, true);
+
+        assertThat(produtos().buscarPorIds(List.of(chrome.id(), clay.id(), new ProdutoId(java.util.UUID.randomUUID()))))
+                .extracting(Produto::nome).containsExactlyInAnyOrder("Esfera Chrome", "Anel Clay");
+        assertThat(produtos().buscarPorIds(List.of())).isEmpty();
     }
 
     /** Três ativos e um inativo. "aço" só aparece na descrição da Esfera Chrome. */
@@ -200,7 +276,7 @@ public abstract class ProdutoRepositoryContrato {
 
     private static Criterios criterios(String texto, Set<CategoriaId> categorias, Dinheiro min, Dinheiro max,
                                        boolean somenteAtivos, Ordem ordem) {
-        return new Criterios(texto, categorias, min, max, somenteAtivos, ordem, 0, 24);
+        return new Criterios(texto, categorias, min, max, somenteAtivos, false, ordem, 0, 24);
     }
 
     private static List<String> nomes(Pagina<Produto> pagina) {

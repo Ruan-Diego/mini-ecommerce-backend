@@ -60,7 +60,7 @@ public class PagamentoRepositoryEmMemoria implements PagamentoRepository {
     }
 
     private static Pagamento copia(Pagamento p) {
-        return Pagamento.reconstituir(p.id(), p.pedidoId(), p.clienteId(), p.metodo(), p.valor(), p.status(),
-                p.transacaoId(), p.pixCodigo(), p.pixExpiraEm(), p.motivoRecusa(), p.criadoEm(), p.atualizadoEm());
+        return Pagamento.reconstituir(p.id(), p.pedidoId(), p.clienteId(), p.metodo(), p.valor(), p.cartao(),
+                p.status(), p.transacaoId(), p.pixCodigo(), p.pixExpiraEm(), p.motivoRecusa(), p.criadoEm(), p.atualizadoEm());
     }
 }

@@ -2,6 +2,7 @@ package com.ruandiego.mini.pedido.application.port.in;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
+import com.ruandiego.mini.pedido.domain.model.PagamentoDoPedido;
 import com.ruandiego.mini.pedido.domain.model.PedidoId;
 
 import java.util.UUID;
@@ -12,7 +13,9 @@ import java.util.UUID;
  */
 public interface ProcessarEventoDePagamentoUseCase {
 
-    record PagamentoAprovado(UUID mensagemId, PedidoId pedido, ClienteId cliente, Dinheiro valor) {
+    /** `resumo` diz como foi pago; é nulo em mensagem publicada antes de o evento trazer esses campos. */
+    record PagamentoAprovado(UUID mensagemId, PedidoId pedido, ClienteId cliente, Dinheiro valor,
+                             PagamentoDoPedido resumo) {
     }
 
     record PagamentoEstornado(UUID mensagemId, PedidoId pedido) {

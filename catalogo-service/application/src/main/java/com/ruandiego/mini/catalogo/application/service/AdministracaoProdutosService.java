@@ -5,6 +5,7 @@ import com.ruandiego.mini.catalogo.application.NaoEncontradoException;
 import com.ruandiego.mini.catalogo.application.port.in.AtualizarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.CadastrarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.DesativarProdutoUseCase;
+import com.ruandiego.mini.catalogo.application.port.in.ReativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import com.ruandiego.mini.catalogo.application.port.out.PublicadorEventos;
@@ -25,7 +26,7 @@ import java.util.Objects;
  * Não conhece Spring: a transação é amarrada no bootstrap.
  */
 public class AdministracaoProdutosService
-        implements CadastrarProdutoUseCase, AtualizarProdutoUseCase, DesativarProdutoUseCase {
+        implements CadastrarProdutoUseCase, AtualizarProdutoUseCase, DesativarProdutoUseCase, ReativarProdutoUseCase {
 
     private final ProdutoRepository produtos;
     private final CategoriaRepository categorias;
@@ -46,6 +47,7 @@ public class AdministracaoProdutosService
         // O agregado valida as próprias regras (preço, nome, imagens) e gera o slug se faltar.
         Produto produto = Produto.criar(comando.sku(), comando.nome(), comando.slug(), comando.descricao(),
                 comando.preco(), comando.imagens(), comando.categoriaId());
+        produto.definirMedidas(comando.medidas());
 
         // Unicidade depende de outros produtos: só o repositório sabe.
         if (produtos.existeComSku(produto.sku())) {
@@ -65,6 +67,7 @@ public class AdministracaoProdutosService
         garantirQueCategoriaExiste(comando.categoriaId());
 
         produto.atualizarDados(comando.nome(), comando.descricao(), comando.imagens(), comando.categoriaId());
+        produto.definirMedidas(comando.medidas());
         produto.alterarPreco(comando.preco(), relogio.instant());
 
         salvarEPublicar(produto);
@@ -74,6 +77,13 @@ public class AdministracaoProdutosService
     public void desativar(ProdutoId id) {
         Produto produto = carregar(id);
         produto.desativar();
+        salvarEPublicar(produto);
+    }
+
+    @Override
+    public void reativar(ProdutoId id) {
+        Produto produto = carregar(id);
+        produto.ativar();
         salvarEPublicar(produto);
     }
 

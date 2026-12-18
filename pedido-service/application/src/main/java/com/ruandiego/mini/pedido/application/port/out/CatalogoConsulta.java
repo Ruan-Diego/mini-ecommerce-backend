@@ -1,6 +1,7 @@
 package com.ruandiego.mini.pedido.application.port.out;
 
 import com.ruandiego.mini.kernel.Dinheiro;
+import com.ruandiego.mini.pedido.domain.model.Medidas;
 import com.ruandiego.mini.pedido.domain.model.ProdutoId;
 
 import java.util.Optional;
@@ -11,7 +12,12 @@ import java.util.Optional;
  */
 public interface CatalogoConsulta {
 
-    record Produto(ProdutoId id, String nome, Dinheiro preco) {
+    /** `medidas` é nulo quando o produto ainda não foi medido. */
+    record Produto(ProdutoId id, String nome, Dinheiro preco, Medidas medidas) {
+
+        public Produto(ProdutoId id, String nome, Dinheiro preco) {
+            this(id, nome, preco, null);
+        }
     }
 
     /**

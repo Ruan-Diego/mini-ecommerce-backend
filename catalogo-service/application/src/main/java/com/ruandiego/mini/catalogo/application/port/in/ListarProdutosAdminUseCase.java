@@ -3,6 +3,9 @@ package com.ruandiego.mini.catalogo.application.port.in;
 import com.ruandiego.mini.catalogo.application.Pagina;
 import com.ruandiego.mini.catalogo.domain.RegraDeNegocioException;
 import com.ruandiego.mini.catalogo.domain.model.Produto;
+import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * Lista de produtos do admin: diferente da vitrine, inclui os desativados (para reativar ou conferir) e a busca
@@ -11,6 +14,12 @@ import com.ruandiego.mini.catalogo.domain.model.Produto;
 public interface ListarProdutosAdminUseCase {
 
     Pagina<Produto> listarParaAdmin(Filtro filtro);
+
+    /**
+     * Os produtos destes ids (até {@link Filtro#TAMANHO_MAXIMO}), inclusive desativados, por nome. Para telas que
+     * partem de outra lista (ex.: o estoque baixo, que é do estoque-service) e só precisam dos nomes.
+     */
+    List<Produto> listarPorIds(Collection<ProdutoId> ids);
 
     /** Texto no nome, na descrição ou no SKU (nulo ou em branco = sem filtro). Página começa em 0. */
     record Filtro(String texto, Integer pagina, Integer tamanho) {

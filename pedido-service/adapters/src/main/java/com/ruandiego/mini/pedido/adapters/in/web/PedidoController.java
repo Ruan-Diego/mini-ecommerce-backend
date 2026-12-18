@@ -5,6 +5,7 @@ import com.ruandiego.mini.pedido.application.port.in.CancelarPedidoUseCase;
 import com.ruandiego.mini.pedido.application.port.in.ConsultarPedidosUseCase;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.Comando;
+import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.CupomVisto;
 import com.ruandiego.mini.pedido.application.port.in.CriarPedidoUseCase.ItemSolicitado;
 import com.ruandiego.mini.pedido.domain.model.ClienteId;
 import com.ruandiego.mini.pedido.domain.model.EnderecoEntrega;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -43,7 +45,9 @@ class PedidoController {
     }
 
     @PostMapping("/pedidos")
-    ResponseEntity<PedidoResposta> criar(Principal principal, @Valid @RequestBody PedidoRequisicao corpo) {
+    ResponseEntity<PedidoResposta> criar(Principal principal,
+                                         @RequestHeader(name = ChaveDeIdempotencia.CABECALHO, required = false) String chave,
+                                         @Valid @RequestBody PedidoRequisicao corpo) {
         EnderecoRequisicao e = corpo.endereco();
         List<ItemSolicitado> itens = corpo.itens().stream()
                 .map(i -> new ItemSolicitado(new ProdutoId(i.produtoId()), i.quantidade(), new Dinheiro(i.precoVisto())))
@@ -51,7 +55,10 @@ class PedidoController {
         EnderecoEntrega endereco = new EnderecoEntrega(e.destinatario(), e.cep(), e.logradouro(), e.numero(),
                 e.complemento(), e.bairro(), e.cidade(), e.uf());
 
-        Pedido pedido = criar.criar(new Comando(cliente(principal), itens, endereco, corpo.freteCodigo()));
+        CupomVisto cupom = corpo.cupom() == null ? null
+                : new CupomVisto(corpo.cupom().codigo(), new Dinheiro(corpo.cupom().descontoVisto()));
+        Pedido pedido = criar.criar(new Comando(cliente(principal), itens, endereco, corpo.freteCodigo(), cupom,
+                ChaveDeIdempotencia.ler(chave)));
 
         return ResponseEntity.created(URI.create("/pedidos/" + pedido.id())).body(PedidoResposta.de(pedido));
     }

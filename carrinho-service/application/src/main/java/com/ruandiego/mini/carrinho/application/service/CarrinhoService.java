@@ -7,6 +7,7 @@ import com.ruandiego.mini.carrinho.application.port.in.AdicionarItemUseCase;
 import com.ruandiego.mini.carrinho.application.port.in.AlterarQuantidadeUseCase;
 import com.ruandiego.mini.carrinho.application.port.in.AplicarCupomUseCase;
 import com.ruandiego.mini.carrinho.application.port.in.AtualizarPrecoNosCarrinhosUseCase;
+import com.ruandiego.mini.carrinho.application.port.in.CalcularDescontoUseCase;
 import com.ruandiego.mini.carrinho.application.port.in.EsvaziarCarrinhoDoClienteUseCase;
 import com.ruandiego.mini.carrinho.application.port.in.IniciarCheckoutUseCase;
 import com.ruandiego.mini.carrinho.application.port.in.ObterCarrinhoUseCase;
@@ -42,7 +43,7 @@ import java.util.Optional;
  */
 public class CarrinhoService implements ObterCarrinhoUseCase, AdicionarItemUseCase, AlterarQuantidadeUseCase,
         RemoverItemUseCase, AplicarCupomUseCase, RemoverCupomUseCase, UnirCarrinhosUseCase, IniciarCheckoutUseCase,
-        AtualizarPrecoNosCarrinhosUseCase, EsvaziarCarrinhoDoClienteUseCase {
+        AtualizarPrecoNosCarrinhosUseCase, EsvaziarCarrinhoDoClienteUseCase, CalcularDescontoUseCase {
 
     private final CarrinhoVisitanteRepository visitantes;
     private final CarrinhoClienteRepository clientes;
@@ -92,11 +93,22 @@ public class CarrinhoService implements ObterCarrinhoUseCase, AdicionarItemUseCa
 
     @Override
     public CarrinhoResumo aplicar(Identidade identidade, String codigo) {
-        Cupom cupom = cupons.buscarPorCodigo(codigo)
-                .orElseThrow(() -> new NaoEncontradoException("cupom " + codigo + " não existe"));
+        Cupom cupom = cupomOuErro(codigo);
         Carrinho carrinho = carregar(identidade);
         carrinho.aplicarCupom(cupom, relogio.instant());
         return salvar(identidade, carrinho);
+    }
+
+    @Override
+    public Desconto calcular(String codigo, Dinheiro subtotal) {
+        Cupom cupom = cupomOuErro(codigo);
+        cupom.exigirAplicavelA(subtotal, relogio.instant());
+        return new Desconto(cupom.codigo(), cupom.descontoSobre(subtotal));
+    }
+
+    private Cupom cupomOuErro(String codigo) {
+        return cupons.buscarPorCodigo(codigo)
+                .orElseThrow(() -> new NaoEncontradoException("cupom " + codigo + " não existe"));
     }
 
     @Override

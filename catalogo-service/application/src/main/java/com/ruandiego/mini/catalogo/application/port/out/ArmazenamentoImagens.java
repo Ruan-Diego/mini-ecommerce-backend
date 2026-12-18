@@ -8,6 +8,9 @@ import com.ruandiego.mini.catalogo.application.ArquivoImagem;
  */
 public interface ArmazenamentoImagens {
 
-    /** Guarda o arquivo com um nome novo (nunca sobrescreve outro) e devolve a URL pública absoluta. */
+    /**
+     * Guarda o arquivo com um nome novo (nunca sobrescreve outro) e devolve a URL pública absoluta.
+     * Quem implementa também desfaz: se a transação em que o arquivo foi guardado não confirmar, o arquivo some.
+     */
     String guardar(ArquivoImagem arquivo);
 }

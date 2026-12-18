@@ -15,14 +15,14 @@ public record Sku(String valor) {
 
     public Sku {
         if (valor == null || valor.isBlank()) {
-            throw new RegraDeNegocioException("SKU é obrigatório");
+            throw new RegraDeNegocioException("sku", "SKU é obrigatório");
         }
         valor = valor.trim().toUpperCase(Locale.ROOT);
         if (valor.length() < 3 || valor.length() > 32) {
-            throw new RegraDeNegocioException("SKU deve ter de 3 a 32 caracteres: " + valor);
+            throw new RegraDeNegocioException("sku", "SKU deve ter de 3 a 32 caracteres: " + valor);
         }
         if (!FORMATO.matcher(valor).matches()) {
-            throw new RegraDeNegocioException("SKU só aceita letras, números e hífens entre blocos: " + valor);
+            throw new RegraDeNegocioException("sku", "SKU só aceita letras, números e hífens entre blocos: " + valor);
         }
     }
 

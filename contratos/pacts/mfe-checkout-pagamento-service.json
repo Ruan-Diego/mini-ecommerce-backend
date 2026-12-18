@@ -37,6 +37,7 @@
             "criadoEm": "2026-11-20T12:00:00.123456Z",
             "id": "33333333-3333-4333-8333-333333333333",
             "metodo": "PIX",
+            "parcelas": 1,
             "pedidoId": "22222222-2222-4222-8222-222222222222",
             "status": "PENDENTE",
             "transacaoId": "fake-cartao-1",
@@ -80,6 +81,14 @@
               "matchers": [
                 {
                   "match": "type"
+                }
+              ]
+            },
+            "$[*].parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
@@ -281,6 +290,7 @@
         "body": {
           "metodo": "CARTAO",
           "numeroCartao": "4242424242424242",
+          "parcelas": 3,
           "pedidoId": "22222222-2222-4222-8222-222222222222",
           "valor": 219.9
         },
@@ -318,9 +328,11 @@
       "response": {
         "body": {
           "criadoEm": "2026-11-20T12:00:00.123456Z",
+          "finalCartao": "4242",
           "id": "33333333-3333-4333-8333-333333333333",
           "metodo": "CARTAO",
           "motivoRecusa": null,
+          "parcelas": 3,
           "pedidoId": "22222222-2222-4222-8222-222222222222",
           "pixCodigo": null,
           "status": "APROVADO",
@@ -341,6 +353,15 @@
                 }
               ]
             },
+            "$.finalCartao": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}"
+                }
+              ]
+            },
             "$.id": {
               "combine": "AND",
               "matchers": [
@@ -355,6 +376,14 @@
               "matchers": [
                 {
                   "match": "null"
+                }
+              ]
+            },
+            "$.parcelas": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
                 }
               ]
             },
@@ -418,6 +447,7 @@
         "body": {
           "metodo": "CARTAO",
           "numeroCartao": "4111111111111111",
+          "parcelas": 1,
           "pedidoId": "22222222-2222-4222-8222-222222222222",
           "valor": 219.9
         },

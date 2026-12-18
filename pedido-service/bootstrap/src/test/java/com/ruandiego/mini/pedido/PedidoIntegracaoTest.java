@@ -119,6 +119,7 @@ class PedidoIntegracaoTest {
     @BeforeEach
     void limpar() {
         jdbc.update("DELETE FROM outbox");
+        jdbc.update("DELETE FROM chave_idempotencia");
         jdbc.update("DELETE FROM item_pedido");
         jdbc.update("DELETE FROM pedido");
         rabbitAdmin.purgeQueue(FILA_DE_TESTE, false);
@@ -154,6 +155,51 @@ class PedidoIntegracaoTest {
 
     private int contar(String tabela) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + tabela, Integer.class);
+    }
+
+    // ---- Idempotency-Key ----
+
+    @Test
+    void oitoRequisicoesIguaisAoMesmoTempoCriamUmPedidoSoETodasRecebemOMesmo() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<String>> respostas = new java.util.ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                respostas.add(pool.submit(() -> mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-1")
+                                .contentType(MediaType.APPLICATION_JSON).content(corpo("padrao")))
+                        .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location")));
+            }
+            java.util.Set<String> enderecos = new java.util.HashSet<>();
+            for (var resposta : respostas) {
+                enderecos.add(resposta.get());
+            }
+
+            assertThat(enderecos).hasSize(1);
+            assertThat(contar("pedido")).isEqualTo(1);
+            assertThat(contar("outbox")).isEqualTo(1);
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @Test
+    void requisicaoQueFalhaLiberaAChaveParaATentativaCorrigida() throws Exception {
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-2")
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("frete-que-nao-existe")))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(contar("chave_idempotencia")).isZero();
+
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-2")
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("padrao")))
+                .andExpect(status().isCreated());
+        // A mesma chave com outra compra não devolve o pedido errado em silêncio.
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "k-2")
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("expresso")))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(como("ana", post("/pedidos")).header("Idempotency-Key", "x".repeat(101))
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo("padrao")))
+                .andExpect(status().isBadRequest());
+        assertThat(contar("pedido")).isEqualTo(1);
     }
 
     // ---- ponta a ponta ----
@@ -266,7 +312,8 @@ class PedidoIntegracaoTest {
     // ---- consumo de eventos do pagamento: idempotência, retry e DLQ ----
 
     private void enviarEventoDePagamento(String chave, String messageId, String clienteId, String valor, String traceId) {
-        String corpo = "{\"pagamentoId\":\"%s\",\"pedidoId\":\"%s\",\"clienteId\":\"%s\",\"valor\":%s,\"transacaoId\":\"tx-1\"}"
+        String corpo = ("{\"pagamentoId\":\"%s\",\"pedidoId\":\"%s\",\"clienteId\":\"%s\",\"valor\":%s,\"transacaoId\":\"tx-1\","
+                + "\"metodo\":\"CARTAO\",\"parcelas\":3,\"finalCartao\":\"1112\"}")
                 .formatted(UUID.randomUUID(), pedidoDoBanco(), clienteId, valor);
         var construtor = MessageBuilder.withBody(corpo.getBytes(StandardCharsets.UTF_8))
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON)
@@ -299,6 +346,13 @@ class PedidoIntegracaoTest {
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(tentativas.total()).isEqualTo(3));
 
         assertThat(statusDoPedido()).isEqualTo("PAGO");
+        mvc.perform(como("ana", get("/pedidos/" + pedidoDoBanco())))
+                .andExpect(jsonPath("$.numero").isNumber())
+                .andExpect(jsonPath("$.pagamento.metodo").value("CARTAO"))
+                .andExpect(jsonPath("$.pagamento.parcelas").value(3))
+                .andExpect(jsonPath("$.pagamento.finalCartao").value("1112"))
+                .andExpect(jsonPath("$.historico[0].status").value("AGUARDANDO_PAGAMENTO"))
+                .andExpect(jsonPath("$.historico[1].status").value("PAGO"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE tipo = 'pedido.pago'", Integer.class)).isEqualTo(1);
         assertThat(contar("mensagens_processadas")).isEqualTo(1);
         assertThat(rabbit.receive("pedido.pagamento.dlq")).isNull();

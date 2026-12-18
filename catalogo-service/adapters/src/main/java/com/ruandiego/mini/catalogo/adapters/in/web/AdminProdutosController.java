@@ -6,8 +6,10 @@ import com.ruandiego.mini.catalogo.application.port.in.AtualizarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.CadastrarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.DesativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.ListarProdutosAdminUseCase;
+import com.ruandiego.mini.catalogo.application.port.in.ReativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
 import com.ruandiego.mini.catalogo.domain.model.Imagem;
+import com.ruandiego.mini.catalogo.domain.model.Medidas;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
 import com.ruandiego.mini.catalogo.domain.model.Sku;
 import com.ruandiego.mini.catalogo.domain.model.Slug;
@@ -48,17 +50,27 @@ class AdminProdutosController {
     private final CadastrarProdutoUseCase cadastrar;
     private final AtualizarProdutoUseCase atualizar;
     private final DesativarProdutoUseCase desativar;
+    private final ReativarProdutoUseCase reativar;
     private final AdicionarImagemUseCase imagens;
     private final ListarProdutosAdminUseCase lista;
 
     AdminProdutosController(CadastrarProdutoUseCase cadastrar, AtualizarProdutoUseCase atualizar,
-                            DesativarProdutoUseCase desativar, AdicionarImagemUseCase imagens,
-                            ListarProdutosAdminUseCase lista) {
+                            DesativarProdutoUseCase desativar, ReativarProdutoUseCase reativar,
+                            AdicionarImagemUseCase imagens, ListarProdutosAdminUseCase lista) {
         this.cadastrar = cadastrar;
         this.atualizar = atualizar;
         this.desativar = desativar;
+        this.reativar = reativar;
         this.imagens = imagens;
         this.lista = lista;
+    }
+
+    @GetMapping("/por-ids")
+    @Operation(summary = "Os produtos destes ids (até 100), inclusive desativados, por nome")
+    List<ProdutoResposta> listarPorIds(@RequestParam List<String> ids) {
+        List<ProdutoId> produtos = ids.stream()
+                .map(id -> RequisicaoInvalidaException.converter("ids", id, ProdutoId::de)).toList();
+        return lista.listarPorIds(produtos).stream().map(ProdutoResposta::de).toList();
     }
 
     @GetMapping
@@ -76,16 +88,21 @@ class AdminProdutosController {
         ProdutoId id = cadastrar.cadastrar(new CadastrarProdutoUseCase.Comando(
                 new Sku(req.sku()), req.nome(),
                 req.slug() == null || req.slug().isBlank() ? null : new Slug(req.slug()),
-                req.descricao(), new Dinheiro(req.preco()), imagens(req), categoriaId(req)));
+                req.descricao(), new Dinheiro(req.preco()), imagens(req), categoriaId(req),
+                medidas(req)));
         var local = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri();
         return ResponseEntity.created(local).body(Map.of("id", id.toString()));
+    }
+
+    private static Medidas medidas(ProdutoRequisicao req) {
+        return req.medidas() == null ? null : req.medidas().paraDominio();
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Atualiza dados e preço (SKU e slug não mudam)")
     ResponseEntity<Void> atualizar(@PathVariable String id, @Valid @RequestBody ProdutoRequisicao req) {
         atualizar.atualizar(new AtualizarProdutoUseCase.Comando(produtoId(id), req.nome(), req.descricao(),
-                new Dinheiro(req.preco()), imagens(req), categoriaId(req)));
+                new Dinheiro(req.preco()), imagens(req), categoriaId(req), medidas(req)));
         return ResponseEntity.noContent().build();
     }
 
@@ -93,6 +110,13 @@ class AdminProdutosController {
     @Operation(summary = "Desativa o produto (não apaga: pedidos antigos apontam para ele)")
     ResponseEntity<Void> desativar(@PathVariable String id) {
         desativar.desativar(produtoId(id));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/reativar")
+    @Operation(summary = "Devolve à vitrine um produto desativado")
+    ResponseEntity<Void> reativar(@PathVariable String id) {
+        reativar.reativar(produtoId(id));
         return ResponseEntity.noContent().build();
     }
 

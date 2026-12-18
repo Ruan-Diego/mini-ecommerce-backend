@@ -1,6 +1,7 @@
 package com.ruandiego.mini.pagamento;
 
 import com.ruandiego.mini.pagamento.application.port.out.BrokerMensagens;
+import com.ruandiego.mini.pagamento.application.port.out.ChavesDeIdempotencia;
 import com.ruandiego.mini.pagamento.application.port.out.EventosDoGatewayProcessados;
 import com.ruandiego.mini.pagamento.application.port.out.GatewayPagamento;
 import com.ruandiego.mini.pagamento.application.port.out.MensagensProcessadas;
@@ -44,9 +45,10 @@ class PagamentoConfig {
     @Bean
     PagamentoService pagamentoService(PagamentoRepository pagamentos, GatewayPagamento gateway,
                                       EventosDoGatewayProcessados processados, PedidosCancelados cancelados,
-                                      PublicadorEventos publicador,
+                                      ChavesDeIdempotencia chaves, PublicadorEventos publicador,
                                       Clock relogio, PlatformTransactionManager transacoes) {
-        return transacional(new PagamentoService(pagamentos, gateway, processados, cancelados, publicador, relogio), transacoes);
+        return transacional(new PagamentoService(pagamentos, gateway, processados, cancelados, chaves, publicador, relogio),
+                transacoes);
     }
 
     /** Implementa ProcessarEventoDePedido: o pagamento reagindo ao pedido cancelado (compensação da saga). */

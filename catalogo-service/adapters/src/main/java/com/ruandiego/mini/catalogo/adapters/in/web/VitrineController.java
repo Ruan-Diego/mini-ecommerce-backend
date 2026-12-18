@@ -48,14 +48,14 @@ class VitrineController {
             @RequestParam(required = false) BigDecimal precoMin,
             @RequestParam(required = false) BigDecimal precoMax,
             @RequestParam(required = false)
-            @Parameter(description = "Só em estoque. Aceito e ignorado até existir o estoque-service (Fase 4)")
+            @Parameter(description = "true = só produtos com saldo no estoque")
             Boolean disponivel,
             @RequestParam(required = false) @Parameter(description = "nome, menor-preco ou maior-preco")
             String ordem,
             @RequestParam(required = false) @Parameter(description = "Começa em 0") Integer pagina,
             @RequestParam(required = false) @Parameter(description = "De 1 a 100, padrão 24") Integer tamanho) {
         Filtro filtro = new Filtro(busca, categoria == null ? null : new Slug(categoria), dinheiro(precoMin),
-                dinheiro(precoMax), ordem(ordem), pagina, tamanho);
+                dinheiro(precoMax), ordem(ordem), pagina, tamanho, Boolean.TRUE.equals(disponivel));
         return PaginaResposta.de(buscarProdutos.buscar(filtro), ProdutoResposta::de);
     }
 

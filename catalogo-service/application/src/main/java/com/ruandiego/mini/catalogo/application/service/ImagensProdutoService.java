@@ -32,10 +32,10 @@ public class ImagensProdutoService implements AdicionarImagemUseCase {
         Produto produto = produtos.buscarPorId(id)
                 .orElseThrow(() -> new NaoEncontradoException("produto não encontrado: " + id));
         if (!produto.aceitaMaisImagens()) {
-            throw new RegraDeNegocioException("produto aceita até " + Produto.IMAGENS_MAXIMO + " imagens");
+            throw new RegraDeNegocioException("imagens", "produto aceita até " + Produto.IMAGENS_MAXIMO + " imagens");
         }
         if (textoAlternativo == null || textoAlternativo.isBlank()) {
-            throw new RegraDeNegocioException("imagem precisa de texto alternativo");
+            throw new RegraDeNegocioException("textoAlternativo", "imagem precisa de texto alternativo");
         }
 
         Imagem imagem = new Imagem(armazenamento.guardar(arquivo), textoAlternativo);

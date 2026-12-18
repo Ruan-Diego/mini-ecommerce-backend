@@ -2,7 +2,9 @@ package com.ruandiego.mini.estoque.domain.model;
 
 import com.ruandiego.mini.estoque.domain.RegraDeNegocioException;
 
+import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Saldo de um produto: `disponivel` pode ser vendido; `reservado` está separado para pedidos que ainda não
@@ -17,27 +19,48 @@ public class ItemEstoque {
     private final ProdutoId produtoId;
     private int disponivel;
     private int reservado;
+    /** O que os outros serviços sabem: se havia unidade para vender quando o item foi lido (ou na última publicação). */
+    private boolean emEstoquePublicado;
 
-    private ItemEstoque(ProdutoId produtoId, int disponivel, int reservado) {
+    private ItemEstoque(ProdutoId produtoId, int disponivel, int reservado, boolean emEstoquePublicado) {
         this.produtoId = Objects.requireNonNull(produtoId, "produtoId");
         if (disponivel < 0 || reservado < 0) {
             throw new RegraDeNegocioException("o estoque não pode ser negativo");
         }
         this.disponivel = disponivel;
         this.reservado = reservado;
+        this.emEstoquePublicado = emEstoquePublicado;
     }
 
     public static ItemEstoque novo(ProdutoId produtoId, int disponivel) {
-        return new ItemEstoque(produtoId, disponivel, 0);
+        return new ItemEstoque(produtoId, disponivel, 0, false); // ninguém sabe deste item ainda
     }
 
     public static ItemEstoque reconstituir(ProdutoId produtoId, int disponivel, int reservado) {
-        return new ItemEstoque(produtoId, disponivel, reservado);
+        return new ItemEstoque(produtoId, disponivel, reservado, disponivel > 0);
     }
 
     /** Estoque baixo olha só o que ainda pode ser vendido; o reservado já tem dono. */
     public boolean estoqueBaixo() {
         return disponivel < LIMITE_ESTOQUE_BAIXO;
+    }
+
+    /** Dá para vender pelo menos uma unidade? */
+    public boolean emEstoque() {
+        return disponivel > 0;
+    }
+
+    /**
+     * O evento a publicar se as mudanças feitas desde a leitura trocaram a resposta de {@link #emEstoque()}; vazio
+     * se ela é a mesma (de 10 para 8 unidades não interessa a ninguém de fora). Chamar de novo sem outra mudança
+     * devolve vazio.
+     */
+    public Optional<DisponibilidadeAlterada> disponibilidadeAlterada(Instant agora) {
+        if (emEstoque() == emEstoquePublicado) {
+            return Optional.empty();
+        }
+        emEstoquePublicado = emEstoque();
+        return Optional.of(new DisponibilidadeAlterada(produtoId.toString(), emEstoque(), agora));
     }
 
     public boolean podeReservar(int quantidade) {

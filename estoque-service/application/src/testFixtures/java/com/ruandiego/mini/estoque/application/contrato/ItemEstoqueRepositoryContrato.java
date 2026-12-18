@@ -38,6 +38,20 @@ public abstract class ItemEstoqueRepositoryContrato {
     }
 
     @Test
+    void buscaVariosDeUmaVezSoComOsQueExistem() {
+        ProdutoId a = produto();
+        ProdutoId b = produto();
+        itens().salvar(ItemEstoque.reconstituir(a, 1, 4));
+        itens().salvar(ItemEstoque.novo(b, 2));
+        itens().salvar(ItemEstoque.novo(produto(), 3));
+
+        assertThat(itens().buscarTodos(List.of(b, produto(), a))).extracting(ItemEstoque::produtoId)
+                .containsExactlyInAnyOrder(a, b);
+        assertThat(itens().buscarTodos(List.of(a)).get(0).reservado()).isEqualTo(4);
+        assertThat(itens().buscarTodos(List.of())).isEmpty();
+    }
+
+    @Test
     void salvarDeNovoAtualizaOSaldo() {
         ProdutoId id = produto();
         itens().salvar(ItemEstoque.novo(id, 5));

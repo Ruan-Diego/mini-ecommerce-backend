@@ -17,11 +17,16 @@ public interface GatewayPagamento {
     }
 
     /**
+     * Cobra o valor total, dividido em `parcelas` (1 = à vista).
+     *
+     * `chave` identifica a tentativa para a operadora: se a cobrança foi feita mas a resposta se perdeu (ou a nossa
+     * transação não confirmou), a repetição com a mesma chave não cobra duas vezes.
+     *
      * @throws com.ruandiego.mini.pagamento.application.ServicoIndisponivelException se o gateway não respondeu
      */
-    ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao);
+    ResultadoCartao cobrarCartao(Dinheiro valor, String numeroCartao, int parcelas, String chave);
 
-    CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm);
+    CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm, String chave);
 
     void estornar(String transacaoId);
 }

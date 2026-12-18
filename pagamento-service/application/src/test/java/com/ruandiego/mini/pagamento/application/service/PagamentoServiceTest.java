@@ -4,6 +4,7 @@ import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pagamento.application.ConflitoException;
 import com.ruandiego.mini.pagamento.application.NaoEncontradoException;
 import com.ruandiego.mini.pagamento.application.ServicoIndisponivelException;
+import com.ruandiego.mini.pagamento.application.memoria.ChavesDeIdempotenciaEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.EventosDoGatewayProcessadosEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.GatewayPagamentoEmMemoria;
 import com.ruandiego.mini.pagamento.application.memoria.OutboxEmMemoria;
@@ -69,7 +70,8 @@ class PagamentoServiceTest {
     private final OutboxEmMemoria outbox = new OutboxEmMemoria();
     private final PedidosCanceladosEmMemoria cancelados = new PedidosCanceladosEmMemoria();
     private final RelogioDeTeste relogio = new RelogioDeTeste();
-    private final PagamentoService service = new PagamentoService(pagamentos, gateway, processados, cancelados, outbox, relogio);
+    private final PagamentoService service = new PagamentoService(pagamentos, gateway, processados, cancelados,
+            new ChavesDeIdempotenciaEmMemoria(), outbox, relogio);
 
     private final PedidoId pedido = new PedidoId(UUID.randomUUID());
 
@@ -92,6 +94,56 @@ class PagamentoServiceTest {
         assertThat(pagamentos.buscarPorId(pagamento.id()).orElseThrow().status()).isEqualTo(StatusPagamento.APROVADO);
         assertThat(outbox.tiposGravados()).containsExactly("pagamento.aprovado");
         assertThat(pagamento.eventosPendentes()).isEmpty();
+    }
+
+    @Test
+    void cartaoParceladoVaiParaOGatewayEFicaNoPagamentoSoComOFinal() {
+        Pagamento pagamento = service.iniciar(new Comando(ANA, pedido, Dinheiro.de("219.90"), MetodoPagamento.CARTAO,
+                CARTAO_QUALQUER, 3, null));
+
+        assertThat(gateway.parcelasCobradas()).containsExactly(3);
+        assertThat(pagamento.parcelas()).isEqualTo(3);
+        assertThat(CARTAO_QUALQUER).endsWith(pagamento.cartao().finalDoNumero());
+        assertThat(pagamento.cartao().finalDoNumero()).hasSize(4);
+    }
+
+    @Test
+    void parcelasForaDaRegraNaoChegamAoGateway() {
+        for (int parcelas : new int[]{0, 4}) {
+            assertThatThrownBy(() -> service.iniciar(new Comando(ANA, pedido, Dinheiro.de("219.90"),
+                    MetodoPagamento.CARTAO, CARTAO_QUALQUER, parcelas, null))).isInstanceOf(RegraDeNegocioException.class);
+        }
+        assertThatThrownBy(() -> service.iniciar(new Comando(ANA, pedido, Dinheiro.de("219.90"), MetodoPagamento.PIX,
+                null, 2, null))).isInstanceOf(RegraDeNegocioException.class);
+
+        assertThat(gateway.cartoesCobrados()).isEmpty();
+        assertThat(pagamentos.listarPorPedido(pedido)).isEmpty();
+    }
+
+    private Comando comChave(String chave, int parcelas) {
+        return new Comando(ANA, pedido, Dinheiro.de("219.90"), MetodoPagamento.CARTAO, CARTAO_QUALQUER, parcelas, chave);
+    }
+
+    @Test
+    void repetirComAMesmaChaveDevolveOPagamentoSemCobrarDeNovo() {
+        Pagamento primeiro = service.iniciar(comChave("chave-1", 1));
+        Pagamento repetido = service.iniciar(comChave("chave-1", 1));
+
+        assertThat(repetido.id()).isEqualTo(primeiro.id());
+        assertThat(gateway.cartoesCobrados()).hasSize(1);
+        assertThat(outbox.tiposGravados()).containsExactly("pagamento.aprovado");
+        assertThatThrownBy(() -> service.iniciar(comChave("chave-1", 2))).isInstanceOf(RegraDeNegocioException.class);
+    }
+
+    @Test
+    void aOperadoraRecebeUmaChaveEstavelPorTentativaSemRevelarADoCliente() {
+        service.iniciar(comChave("chave-1", 1));
+        // Nossa transação "não confirmou": um serviço zerado recebe a repetição da mesma tentativa.
+        new PagamentoService(new PagamentoRepositoryEmMemoria(), gateway, processados, cancelados,
+                new ChavesDeIdempotenciaEmMemoria(), outbox, relogio).iniciar(comChave("chave-1", 1));
+
+        assertThat(gateway.chaves()).hasSize(2).doesNotContain("chave-1");
+        assertThat(gateway.chaves().get(0)).isEqualTo(gateway.chaves().get(1));
     }
 
     @Test
@@ -252,6 +304,32 @@ class PagamentoServiceTest {
     void webhookDeTransacaoDesconhecidaEhNaoEncontrado() {
         assertThatThrownBy(() -> service.processar("tx-que-nao-existe", Evento.APROVADO))
                 .isInstanceOf(NaoEncontradoException.class);
+    }
+
+    @Test
+    void webhookDeCanceladoDepoisQueOPixExpirouAquiNaoFazNada() {
+        Pagamento pix = service.iniciar(pix());
+        relogio.avancarSegundos(30 * 60);
+        service.expirarVencidos();
+
+        assertThat(service.processar(pix.transacaoId(), Evento.RECUSADO)).isEqualTo(Resultado.JA_PROCESSADO);
+
+        assertThat(pagamentos.buscarPorId(pix.id()).orElseThrow().status()).isEqualTo(StatusPagamento.EXPIRADO);
+        assertThat(outbox.tiposGravados()).containsExactly("pagamento.recusado");
+    }
+
+    @Test
+    void pixAprovadoDepoisDeExpirarDevolveODinheiroUmaVezSo() {
+        Pagamento pix = service.iniciar(pix());
+        relogio.avancarSegundos(30 * 60);
+        service.expirarVencidos();
+
+        assertThat(service.processar(pix.transacaoId(), Evento.APROVADO)).isEqualTo(Resultado.PROCESSADO);
+        assertThat(service.processar(pix.transacaoId(), Evento.APROVADO)).isEqualTo(Resultado.JA_PROCESSADO);
+
+        assertThat(pagamentos.buscarPorId(pix.id()).orElseThrow().status()).isEqualTo(StatusPagamento.ESTORNADO);
+        assertThat(gateway.estornos()).containsExactly(pix.transacaoId());
+        assertThat(outbox.tiposGravados()).containsExactly("pagamento.recusado", "pagamento.estornado");
     }
 
     @Test

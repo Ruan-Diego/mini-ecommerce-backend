@@ -23,7 +23,7 @@ class RelayDoOutboxTest {
 
     private void gravar(String... pedidos) {
         for (String pedido : pedidos) {
-            outbox.publicar(List.of(new PagamentoAprovado(pedido, "ped", "c1", BigDecimal.TEN, "tx", AGORA)));
+            outbox.publicar(List.of(new PagamentoAprovado(pedido, "ped", "c1", BigDecimal.TEN, "tx", "PIX", 1, null, AGORA)));
         }
     }
 

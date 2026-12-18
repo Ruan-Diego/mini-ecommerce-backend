@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -34,6 +35,12 @@ class PagamentoJpa {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valor;
 
+    @Column(nullable = false)
+    private int parcelas;
+
+    @Column(name = "final_cartao", columnDefinition = "char(4)")
+    private String finalCartao;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private StatusPagamento status;
@@ -55,6 +62,14 @@ class PagamentoJpa {
 
     @Column(name = "atualizado_em", nullable = false, columnDefinition = "datetime(6)")
     private Instant atualizadoEm;
+
+    /**
+     * Trava otimista: o webhook e o job de expiração podem ler o mesmo Pix pendente ao mesmo tempo. Quem gravar
+     * por último falha e desfaz tudo, em vez de sobrescrever o outro; na nova tentativa já vê o estado novo.
+     */
+    @Version
+    @Column(nullable = false)
+    private long versao;
 
     protected PagamentoJpa() {
         // exigido pelo JPA
@@ -79,6 +94,19 @@ class PagamentoJpa {
         this.motivoRecusa = motivoRecusa;
         this.criadoEm = criadoEm;
         this.atualizadoEm = atualizadoEm;
+    }
+
+    void preencherCartao(int parcelas, String finalCartao) {
+        this.parcelas = parcelas;
+        this.finalCartao = finalCartao;
+    }
+
+    int getParcelas() {
+        return parcelas;
+    }
+
+    String getFinalCartao() {
+        return finalCartao;
     }
 
     String getId() {

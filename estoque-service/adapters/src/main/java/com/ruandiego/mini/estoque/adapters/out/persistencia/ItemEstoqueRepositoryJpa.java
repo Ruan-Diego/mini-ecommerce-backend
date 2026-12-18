@@ -31,6 +31,12 @@ public class ItemEstoqueRepositoryJpa implements ItemEstoqueRepository {
     }
 
     @Override
+    public List<ItemEstoque> buscarTodos(Collection<ProdutoId> produtos) {
+        return jpa.findAllById(produtos.stream().map(ProdutoId::toString).toList()).stream()
+                .map(ItemEstoqueRepositoryJpa::paraDominio).toList();
+    }
+
+    @Override
     public List<ItemEstoque> buscarComTrava(Collection<ProdutoId> produtos) {
         if (produtos.isEmpty()) {
             return List.of();

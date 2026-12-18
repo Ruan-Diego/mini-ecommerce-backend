@@ -2,7 +2,9 @@ package com.ruandiego.mini.pagamento.adapters.out.persistencia;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
+import com.ruandiego.mini.pagamento.domain.model.CartaoUsado;
 import com.ruandiego.mini.pagamento.domain.model.ClienteId;
+import com.ruandiego.mini.pagamento.domain.model.MetodoPagamento;
 import com.ruandiego.mini.pagamento.domain.model.Pagamento;
 import com.ruandiego.mini.pagamento.domain.model.PagamentoId;
 import com.ruandiego.mini.pagamento.domain.model.PedidoId;
@@ -34,6 +36,8 @@ public class PagamentoRepositoryJpa implements PagamentoRepository {
         linha.preencher(pagamento.pedidoId().toString(), pagamento.clienteId().valor(), pagamento.metodo(),
                 pagamento.valor().valor(), pagamento.status(), pagamento.transacaoId(), pagamento.pixCodigo(),
                 pagamento.pixExpiraEm(), pagamento.motivoRecusa(), pagamento.criadoEm(), pagamento.atualizadoEm());
+        linha.preencherCartao(pagamento.parcelas(),
+                pagamento.cartao() == null ? null : pagamento.cartao().finalDoNumero());
         jpa.save(linha);
     }
 
@@ -60,8 +64,10 @@ public class PagamentoRepositoryJpa implements PagamentoRepository {
     }
 
     private static Pagamento paraDominio(PagamentoJpa p) {
+        CartaoUsado cartao = p.getMetodo() == MetodoPagamento.CARTAO
+                ? new CartaoUsado(p.getFinalCartao(), p.getParcelas()) : null;
         return Pagamento.reconstituir(PagamentoId.de(p.getId()), PedidoId.de(p.getPedidoId()),
-                new ClienteId(p.getClienteId()), p.getMetodo(), new Dinheiro(p.getValor()), p.getStatus(),
+                new ClienteId(p.getClienteId()), p.getMetodo(), new Dinheiro(p.getValor()), cartao, p.getStatus(),
                 p.getTransacaoId(), p.getPixCodigo(), p.getPixExpiraEm(), p.getMotivoRecusa(), p.getCriadoEm(),
                 p.getAtualizadoEm());
     }

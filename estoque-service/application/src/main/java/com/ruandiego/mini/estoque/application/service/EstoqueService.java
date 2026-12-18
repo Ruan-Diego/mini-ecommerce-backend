@@ -5,10 +5,13 @@ import com.ruandiego.mini.estoque.application.port.in.AjustarEstoqueUseCase;
 import com.ruandiego.mini.estoque.application.port.in.ConsultarEstoqueAdminUseCase;
 import com.ruandiego.mini.estoque.application.port.in.ConsultarEstoqueUseCase;
 import com.ruandiego.mini.estoque.application.port.in.ProcessarEventoDePedidoUseCase;
+import com.ruandiego.mini.estoque.application.port.out.HistoricoDeAjustes;
 import com.ruandiego.mini.estoque.application.port.out.ItemEstoqueRepository;
 import com.ruandiego.mini.estoque.application.port.out.MensagensProcessadas;
 import com.ruandiego.mini.estoque.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.estoque.application.port.out.ReservaRepository;
+import com.ruandiego.mini.estoque.domain.RegraDeNegocioException;
+import com.ruandiego.mini.estoque.domain.model.Ajuste;
 import com.ruandiego.mini.estoque.domain.model.EstoqueAjustado;
 import com.ruandiego.mini.estoque.domain.model.ItemEstoque;
 import com.ruandiego.mini.estoque.domain.model.ItemReservado;
@@ -22,9 +25,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Os casos de uso do estoque. Sem Spring: a transação é aplicada pelo bootstrap em volta de cada método, então
@@ -46,14 +52,16 @@ public class EstoqueService implements ProcessarEventoDePedidoUseCase, Consultar
 
     private final ItemEstoqueRepository itens;
     private final ReservaRepository reservas;
+    private final HistoricoDeAjustes historico;
     private final MensagensProcessadas processadas;
     private final PublicadorEventos publicador;
     private final Clock relogio;
 
-    public EstoqueService(ItemEstoqueRepository itens, ReservaRepository reservas, MensagensProcessadas processadas,
-                          PublicadorEventos publicador, Clock relogio) {
+    public EstoqueService(ItemEstoqueRepository itens, ReservaRepository reservas, HistoricoDeAjustes historico,
+                          MensagensProcessadas processadas, PublicadorEventos publicador, Clock relogio) {
         this.itens = itens;
         this.reservas = reservas;
+        this.historico = historico;
         this.processadas = processadas;
         this.publicador = publicador;
         this.relogio = relogio;
@@ -84,7 +92,7 @@ public class EstoqueService implements ProcessarEventoDePedidoUseCase, Consultar
             for (ItemReservado pedido : pedidos) {
                 ItemEstoque saldo = saldos.get(pedido.produtoId());
                 saldo.reservar(pedido.quantidade());
-                itens.salvar(saldo);
+                salvarEPublicar(saldo, agora);
             }
             reserva = Reserva.reservada(evento.pedido(), pedidos, agora, agora.plus(VALIDADE_DA_RESERVA));
         } else {
@@ -127,7 +135,7 @@ public class EstoqueService implements ProcessarEventoDePedidoUseCase, Consultar
         for (ItemReservado item : reserva.itens()) {
             ItemEstoque saldo = saldos.get(item.produtoId());
             saldo.liberar(item.quantidade());
-            itens.salvar(saldo);
+            salvarEPublicar(saldo, relogio.instant());
         }
         reserva.liberar(relogio.instant());
         salvarEPublicar(reserva);
@@ -141,11 +149,7 @@ public class EstoqueService implements ProcessarEventoDePedidoUseCase, Consultar
 
     @Override
     public ItemEstoque definirDisponivel(ProdutoId produto, int disponivel) {
-        ItemEstoque item = itens.buscarComTrava(List.of(produto)).stream().findFirst()
-                .orElseGet(() -> ItemEstoque.novo(produto, 0));
-        item.definirDisponivel(disponivel);
-        itens.salvar(item);
-        return item;
+        return ajustar(produto, TipoDeAjuste.CORRECAO, disponivel);
     }
 
     @Override
@@ -158,10 +162,35 @@ public class EstoqueService implements ProcessarEventoDePedidoUseCase, Consultar
             case PERDA -> item.perda(quantidade);
             case CORRECAO -> item.definirDisponivel(quantidade);
         }
-        itens.salvar(item);
+        Instant agora = relogio.instant();
+        historico.registrar(new Ajuste(produto, tipo, quantidade, antes, item.disponivel(), agora));
         publicador.publicar(List.of(new EstoqueAjustado(produto.toString(), tipo.name(), quantidade, antes,
-                item.disponivel(), relogio.instant())));
+                item.disponivel(), agora)));
+        salvarEPublicar(item, agora);
         return item;
+    }
+
+    @Override
+    public List<ItemEstoque> consultarVarios(Collection<ProdutoId> produtos) {
+        Set<ProdutoId> distintos = new LinkedHashSet<>(produtos);
+        if (distintos.size() > MAXIMO_POR_CONSULTA) {
+            throw new RegraDeNegocioException("consulte no máximo " + MAXIMO_POR_CONSULTA + " produtos por vez");
+        }
+        return distintos.isEmpty() ? List.of() : itens.buscarTodos(distintos);
+    }
+
+    @Override
+    public List<Ajuste> historicoDeAjustes(ProdutoId produto, int limite) {
+        if (limite < 1 || limite > MAXIMO_DE_AJUSTES) {
+            throw new RegraDeNegocioException("o limite do histórico deve ser de 1 a " + MAXIMO_DE_AJUSTES);
+        }
+        return historico.doProduto(produto, limite);
+    }
+
+    /** Grava o saldo e, se o produto passou a ter ou deixou de ter o que vender, avisa os outros serviços. */
+    private void salvarEPublicar(ItemEstoque item, Instant agora) {
+        itens.salvar(item);
+        item.disponibilidadeAlterada(agora).ifPresent(evento -> publicador.publicar(List.of(evento)));
     }
 
     private Reserva reserva(PedidoId pedido) {
