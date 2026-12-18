@@ -54,6 +54,41 @@ class ArmazenamentoImagensEmDiscoTest {
         assertThat(pasta.toFile().list()).hasSize(1);
     }
 
+    @Test
+    void descartarApagaSoDepoisDoCommit() {
+        ArmazenamentoImagensEmDisco disco = new ArmazenamentoImagensEmDisco(pasta.toString(), "http://localhost/imagens");
+        TransactionTemplate transacao = new TransactionTemplate(new TransacaoSemBanco());
+        String url = disco.guardar(ArquivoImagem.de(JPEG));
+        Path arquivo = pasta.resolve(url.substring(url.lastIndexOf('/') + 1));
+
+        transacao.executeWithoutResult(status -> {
+            disco.descartar(url);
+            assertThat(arquivo).exists(); // ainda não: a transação pode ser desfeita
+            status.setRollbackOnly();
+        });
+        assertThat(arquivo).exists();
+
+        transacao.executeWithoutResult(status -> disco.descartar(url));
+        assertThat(arquivo).doesNotExist();
+    }
+
+    @Test
+    void descartarIgnoraUrlDeForaECaminhoParaForaDaPasta() throws Exception {
+        Path imagens = pasta.resolve("imagens");
+        ArmazenamentoImagensEmDisco disco = new ArmazenamentoImagensEmDisco(imagens.toString(), "http://localhost/imagens");
+        String url = disco.guardar(ArquivoImagem.de(JPEG));
+        String nome = url.substring(url.lastIndexOf('/') + 1);
+        Path segredo = Files.writeString(pasta.resolve("segredo.jpg"), "não é imagem do catálogo");
+
+        disco.descartar("https://cdn.mini.dev/imagens/" + nome);
+        disco.descartar("http://localhost/imagens/../segredo.jpg");
+        disco.descartar("http://localhost/imagens/");
+        disco.descartar(null);
+
+        assertThat(imagens.resolve(nome)).exists();
+        assertThat(segredo).exists();
+    }
+
     /** Gerente de transação que não fala com banco nenhum: só dispara os avisos de fim de transação. */
     private static class TransacaoSemBanco extends AbstractPlatformTransactionManager {
 

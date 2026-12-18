@@ -6,10 +6,12 @@ import com.ruandiego.mini.catalogo.application.port.in.AtualizarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.CadastrarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.DesativarProdutoUseCase;
 import com.ruandiego.mini.catalogo.application.port.in.ReativarProdutoUseCase;
+import com.ruandiego.mini.catalogo.application.port.out.ArmazenamentoImagens;
 import com.ruandiego.mini.catalogo.application.port.out.CategoriaRepository;
 import com.ruandiego.mini.catalogo.application.port.out.ProdutoRepository;
 import com.ruandiego.mini.catalogo.application.port.out.PublicadorEventos;
 import com.ruandiego.mini.catalogo.domain.model.CategoriaId;
+import com.ruandiego.mini.catalogo.domain.model.Imagem;
 import com.ruandiego.mini.catalogo.domain.model.Produto;
 import com.ruandiego.mini.catalogo.domain.model.ProdutoId;
 import com.ruandiego.mini.kernel.DomainEvent;
@@ -17,6 +19,8 @@ import com.ruandiego.mini.kernel.DomainEvent;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Casos de uso de administração de produtos.
@@ -31,13 +35,16 @@ public class AdministracaoProdutosService
     private final ProdutoRepository produtos;
     private final CategoriaRepository categorias;
     private final PublicadorEventos publicador;
+    private final ArmazenamentoImagens armazenamento;
     private final Clock relogio;
 
     public AdministracaoProdutosService(ProdutoRepository produtos, CategoriaRepository categorias,
-                                        PublicadorEventos publicador, Clock relogio) {
+                                        PublicadorEventos publicador, ArmazenamentoImagens armazenamento,
+                                        Clock relogio) {
         this.produtos = Objects.requireNonNull(produtos, "produtos");
         this.categorias = Objects.requireNonNull(categorias, "categorias");
         this.publicador = Objects.requireNonNull(publicador, "publicador");
+        this.armazenamento = Objects.requireNonNull(armazenamento, "armazenamento");
         this.relogio = Objects.requireNonNull(relogio, "relogio");
     }
 
@@ -65,12 +72,25 @@ public class AdministracaoProdutosService
     public void atualizar(AtualizarProdutoUseCase.Comando comando) {
         Produto produto = carregar(comando.id());
         garantirQueCategoriaExiste(comando.categoriaId());
+        List<Imagem> imagensAntes = produto.imagens();
 
         produto.atualizarDados(comando.nome(), comando.descricao(), comando.imagens(), comando.categoriaId());
         produto.definirMedidas(comando.medidas());
         produto.alterarPreco(comando.preco(), relogio.instant());
 
         salvarEPublicar(produto);
+        descartarImagensQueSairam(imagensAntes, produto.imagens());
+    }
+
+    /**
+     * A atualização troca a lista inteira de imagens: a que saiu não tem mais dono, então o arquivo vai junto.
+     * Compara pela URL (a mesma foto com outro texto alternativo continua). Vem depois de salvar, e o adapter só
+     * apaga depois do commit: se algo falhar antes, nenhum arquivo some.
+     */
+    private void descartarImagensQueSairam(List<Imagem> antes, List<Imagem> depois) {
+        Set<String> ficam = depois.stream().map(Imagem::url).collect(Collectors.toSet());
+        antes.stream().map(Imagem::url).filter(url -> !ficam.contains(url)).distinct()
+                .forEach(armazenamento::descartar);
     }
 
     @Override

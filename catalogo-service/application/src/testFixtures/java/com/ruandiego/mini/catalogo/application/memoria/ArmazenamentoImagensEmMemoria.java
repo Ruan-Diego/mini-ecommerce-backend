@@ -21,6 +21,11 @@ public class ArmazenamentoImagensEmMemoria implements ArmazenamentoImagens {
         return url;
     }
 
+    @Override
+    public void descartar(String url) {
+        arquivos.remove(url); // URL de fora não está no mapa: nada acontece, como no adapter real
+    }
+
     public Map<String, ArquivoImagem> guardados() {
         return Map.copyOf(arquivos);
     }
