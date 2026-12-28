@@ -23,4 +23,7 @@ public interface PagamentoRepository {
 
     /** Pix ainda pendente cujo prazo já passou em `agora`, do mais antigo para o mais novo. */
     List<Pagamento> listarPixVencidos(Instant agora, int limite);
+
+    /** Pix ainda pendente, vencido ou não, do que vence primeiro ao que vence depois. */
+    List<Pagamento> listarPixPendentes(int limite);
 }

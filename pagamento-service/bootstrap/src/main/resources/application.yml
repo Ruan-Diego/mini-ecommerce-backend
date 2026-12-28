@@ -32,6 +32,11 @@ spring:
           initial-interval: 1s
           multiplier: 2
           max-interval: 10s
+  task:
+    scheduling:
+      pool:
+        # Um por agendamento: a consulta ao gateway (rede) não pode atrasar o relay da outbox.
+        size: 3
   security:
     oauth2:
       resourceserver:
@@ -48,10 +53,12 @@ pagamento:
     url: ${MERCADOPAGO_URL:https://api.mercadopago.com}
     access-token: ${MERCADOPAGO_ACCESS_TOKEN:}
     public-key: ${MERCADOPAGO_PUBLIC_KEY:}
+    # Assinatura secreta do webhook, do painel. Vazia, toda notificação é recusada e só a consulta periódica
+    # (pix.intervalo-de-conferencia) confirma o Pix: é o caso local, sem URL pública.
     webhook-secret: ${MERCADOPAGO_WEBHOOK_SECRET:}
+    # O sandbox só aceita e-mail @testuser.com.
     email-pagador: ${MERCADOPAGO_EMAIL_PAGADOR:test_user@testuser.com}
-    # URL pública deste serviço para o Mercado Pago avisar (ex.: túnel ngrok .../api/pagamentos/webhooks/gateway).
-    url-notificacao: ${MERCADOPAGO_URL_NOTIFICACAO:}
+    # A URL do webhook (.../api/pagamentos/webhooks/gateway, tópico "Order") é cadastrada no painel.
   webhook:
     # Segredo compartilhado com o gateway de pagamento (cabeçalho X-Webhook-Segredo). O valor padrão é só
     # para desenvolvimento local: em qualquer outro ambiente, defina WEBHOOK_SEGREDO.
@@ -64,6 +71,8 @@ pagamento:
     # Intervalo entre rodadas que expiram os Pix com mais de 30 minutos, em milissegundos.
     intervalo-de-expiracao: 60000
     expiracao-ligada: true
+    # Só com gateway=mercadopago: intervalo entre as consultas do estado dos Pix pendentes, em milissegundos.
+    intervalo-de-conferencia: 5000
 
 logging:
   pattern:

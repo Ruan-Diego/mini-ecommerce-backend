@@ -63,6 +63,12 @@ public class PagamentoRepositoryJpa implements PagamentoRepository {
                 .map(PagamentoRepositoryJpa::paraDominio).toList();
     }
 
+    @Override
+    public List<Pagamento> listarPixPendentes(int limite) {
+        return jpa.pixPendentes(PageRequest.of(0, limite)).stream()
+                .map(PagamentoRepositoryJpa::paraDominio).toList();
+    }
+
     private static Pagamento paraDominio(PagamentoJpa p) {
         CartaoUsado cartao = p.getMetodo() == MetodoPagamento.CARTAO
                 ? new CartaoUsado(p.getFinalCartao(), p.getParcelas()) : null;

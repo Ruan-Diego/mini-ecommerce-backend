@@ -9,6 +9,7 @@ import com.ruandiego.mini.pagamento.application.port.out.Outbox;
 import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
 import com.ruandiego.mini.pagamento.application.port.out.PedidosCancelados;
 import com.ruandiego.mini.pagamento.application.port.out.PublicadorEventos;
+import com.ruandiego.mini.pagamento.application.service.ConferenciaDePixService;
 import com.ruandiego.mini.pagamento.application.service.PagamentoService;
 import com.ruandiego.mini.pagamento.application.service.PedidoEventosService;
 import com.ruandiego.mini.pagamento.application.service.RelayDoOutbox;
@@ -49,6 +50,13 @@ class PagamentoConfig {
                                       Clock relogio, PlatformTransactionManager transacoes) {
         return transacional(new PagamentoService(pagamentos, gateway, processados, cancelados, chaves, publicador, relogio),
                 transacoes);
+    }
+
+    /** Sem transação própria: cada evento encontrado abre a sua no PagamentoService. */
+    @Bean
+    ConferenciaDePixService conferenciaDePixService(PagamentoRepository pagamentos, GatewayPagamento gateway,
+                                                    PagamentoService pagamentoService) {
+        return new ConferenciaDePixService(pagamentos, gateway, pagamentoService);
     }
 
     /** Implementa ProcessarEventoDePedido: o pagamento reagindo ao pedido cancelado (compensação da saga). */

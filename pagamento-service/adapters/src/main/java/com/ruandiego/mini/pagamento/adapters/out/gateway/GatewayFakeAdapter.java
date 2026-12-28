@@ -1,11 +1,13 @@
 package com.ruandiego.mini.pagamento.adapters.out.gateway;
 
 import com.ruandiego.mini.kernel.Dinheiro;
+import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDoGatewayUseCase.Evento;
 import com.ruandiego.mini.pagamento.application.port.out.GatewayPagamento;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -39,6 +41,12 @@ public class GatewayFakeAdapter implements GatewayPagamento {
     @Override
     public void estornar(String transacaoId) {
         // O gateway fake aceita todo estorno.
+    }
+
+    /** Aqui ninguém paga sozinho: quem decide o Pix é o webhook, chamado à mão ou pelo E2E. */
+    @Override
+    public Optional<Evento> consultarEvento(String transacaoId) {
+        return Optional.empty();
     }
 
     private static String novaTransacao() {

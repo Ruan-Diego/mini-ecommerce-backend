@@ -36,7 +36,7 @@ class MercadoPagoWebhookControllerTest {
             eventoProcessado = evento;
             return ProcessarEventoDoGatewayUseCase.Resultado.PROCESSADO;
         };
-        MercadoPagoSandboxAdapter mercadoPago = new MercadoPagoSandboxAdapter("http://127.0.0.1:1", "t", "p", "e@e.com", "") {
+        MercadoPagoSandboxAdapter mercadoPago = new MercadoPagoSandboxAdapter("http://127.0.0.1:1", "t", "p", "e@e.com") {
             @Override
             public Optional<Evento> consultarEvento(String transacaoId) {
                 return eventoDoMercadoPago;
@@ -50,26 +50,26 @@ class MercadoPagoWebhookControllerTest {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(SEGREDO.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         String v1 = HexFormat.of().formatHex(mac.doFinal(
-                ("id:" + id + ";request-id:" + requisicao + ";ts:" + ts + ";").getBytes(StandardCharsets.UTF_8)));
+                ("id:" + id.toLowerCase() + ";request-id:" + requisicao + ";ts:" + ts + ";").getBytes(StandardCharsets.UTF_8)));
         return "ts=" + ts + ",v1=" + v1;
     }
 
     @Test
     void assinaturaValidaProcessaOEventoDaConsulta() throws Exception {
-        mvc.perform(post("/webhooks/gateway").param("data.id", "98765").param("type", "payment")
-                        .header("x-request-id", "req-1").header("x-signature", assinar("98765", "req-1", "1700000000")))
+        mvc.perform(post("/webhooks/gateway").param("data.id", "ORD98765").param("type", "order")
+                        .header("x-request-id", "req-1").header("x-signature", assinar("ORD98765", "req-1", "1700000000")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultado").value("PROCESSADO"));
 
-        assertThat(transacaoProcessada).isEqualTo("98765");
+        assertThat(transacaoProcessada).isEqualTo("ORD98765");
         assertThat(eventoProcessado).isEqualTo(Evento.APROVADO);
     }
 
     @Test
     void semAssinaturaOuComAssinaturaErradaDa401ENadaProcessa() throws Exception {
-        mvc.perform(post("/webhooks/gateway").param("data.id", "98765").param("type", "payment"))
+        mvc.perform(post("/webhooks/gateway").param("data.id", "ORD98765").param("type", "order"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/webhooks/gateway").param("data.id", "98765").param("type", "payment")
+        mvc.perform(post("/webhooks/gateway").param("data.id", "ORD98765").param("type", "order")
                         .header("x-request-id", "req-1").header("x-signature", assinar("11111", "req-1", "1700000000")))
                 .andExpect(status().isUnauthorized());
 
@@ -77,11 +77,22 @@ class MercadoPagoWebhookControllerTest {
     }
 
     @Test
+    void semSegredoConfiguradoTodaNotificacaoEhRecusada() throws Exception {
+        MockMvc semSegredo = MockMvcBuilders.standaloneSetup(new MercadoPagoWebhookController(
+                        (transacao, evento) -> { throw new AssertionError("não deveria processar"); }, null, ""))
+                .setControllerAdvice(new TratadorDeErros()).build();
+
+        semSegredo.perform(post("/webhooks/gateway").param("data.id", "ORD98765").param("type", "order")
+                        .header("x-request-id", "req-1").header("x-signature", assinar("ORD98765", "req-1", "1700000000")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void pagamentoPendenteEhIgnoradoSemErro() throws Exception {
         eventoDoMercadoPago = Optional.empty();
 
-        mvc.perform(post("/webhooks/gateway").param("data.id", "98765").param("type", "payment")
-                        .header("x-request-id", "req-1").header("x-signature", assinar("98765", "req-1", "1700000000")))
+        mvc.perform(post("/webhooks/gateway").param("data.id", "ORD98765").param("type", "order")
+                        .header("x-request-id", "req-1").header("x-signature", assinar("ORD98765", "req-1", "1700000000")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultado").value("IGNORADO"));
 
@@ -90,8 +101,8 @@ class MercadoPagoWebhookControllerTest {
 
     @Test
     void tipoQueNaoEPagamentoEhIgnorado() throws Exception {
-        mvc.perform(post("/webhooks/gateway").param("data.id", "98765").param("type", "merchant_order")
-                        .header("x-request-id", "req-1").header("x-signature", assinar("98765", "req-1", "1700000000")))
+        mvc.perform(post("/webhooks/gateway").param("data.id", "ORD98765").param("type", "merchant_order")
+                        .header("x-request-id", "req-1").header("x-signature", assinar("ORD98765", "req-1", "1700000000")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultado").value("IGNORADO"));
 
