@@ -1,9 +1,11 @@
 package com.ruandiego.mini.pagamento.application.memoria;
 
 import com.ruandiego.mini.pagamento.application.port.out.PagamentoRepository;
+import com.ruandiego.mini.pagamento.domain.model.MetodoPagamento;
 import com.ruandiego.mini.pagamento.domain.model.Pagamento;
 import com.ruandiego.mini.pagamento.domain.model.PagamentoId;
 import com.ruandiego.mini.pagamento.domain.model.PedidoId;
+import com.ruandiego.mini.pagamento.domain.model.StatusPagamento;
 
 import java.time.Instant;
 import java.util.Comparator;
@@ -49,6 +51,16 @@ public class PagamentoRepositoryEmMemoria implements PagamentoRepository {
     public List<Pagamento> listarPixVencidos(Instant agora, int limite) {
         return dados.values().stream()
                 .filter(p -> p.pixVencido(agora))
+                .sorted(Comparator.comparing(Pagamento::pixExpiraEm))
+                .limit(limite)
+                .map(PagamentoRepositoryEmMemoria::copia)
+                .toList();
+    }
+
+    @Override
+    public List<Pagamento> listarPixPendentes(int limite) {
+        return dados.values().stream()
+                .filter(p -> p.metodo() == MetodoPagamento.PIX && p.status() == StatusPagamento.PENDENTE)
                 .sorted(Comparator.comparing(Pagamento::pixExpiraEm))
                 .limit(limite)
                 .map(PagamentoRepositoryEmMemoria::copia)

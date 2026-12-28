@@ -23,4 +23,11 @@ interface PagamentoJpaRepository extends JpaRepository<PagamentoJpa, String> {
               and p.pixExpiraEm <= :agora
             order by p.pixExpiraEm asc""")
     List<PagamentoJpa> pixVencidos(@Param("agora") Instant agora, Pageable limite);
+
+    @Query("""
+            select p from PagamentoJpa p
+            where p.status = com.ruandiego.mini.pagamento.domain.model.StatusPagamento.PENDENTE
+              and p.metodo = com.ruandiego.mini.pagamento.domain.model.MetodoPagamento.PIX
+            order by p.pixExpiraEm asc""")
+    List<PagamentoJpa> pixPendentes(Pageable limite);
 }

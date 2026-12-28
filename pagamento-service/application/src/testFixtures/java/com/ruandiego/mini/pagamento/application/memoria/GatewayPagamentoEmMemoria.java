@@ -2,11 +2,15 @@ package com.ruandiego.mini.pagamento.application.memoria;
 
 import com.ruandiego.mini.kernel.Dinheiro;
 import com.ruandiego.mini.pagamento.application.ServicoIndisponivelException;
+import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDoGatewayUseCase.Evento;
 import com.ruandiego.mini.pagamento.application.port.out.GatewayPagamento;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -20,6 +24,7 @@ public class GatewayPagamentoEmMemoria implements GatewayPagamento {
     private final List<Integer> parcelasCobradas = new ArrayList<>();
     private final List<String> chaves = new ArrayList<>();
     private final List<String> estornos = new ArrayList<>();
+    private final Map<String, Evento> eventos = new HashMap<>();
     private boolean aprovarCartoes = true;
     private boolean foraDoAr;
 
@@ -72,6 +77,17 @@ public class GatewayPagamentoEmMemoria implements GatewayPagamento {
     public void estornar(String transacaoId) {
         verificarDisponibilidade();
         estornos.add(transacaoId);
+    }
+
+    /** O que a consulta desta transação passa a responder; antes disso ela está pendente. */
+    public void definirEvento(String transacaoId, Evento evento) {
+        eventos.put(transacaoId, evento);
+    }
+
+    @Override
+    public Optional<Evento> consultarEvento(String transacaoId) {
+        verificarDisponibilidade();
+        return Optional.ofNullable(eventos.get(transacaoId));
     }
 
     private void verificarDisponibilidade() {

@@ -141,4 +141,20 @@ public abstract class PagamentoRepositoryContrato {
         assertThat(pagamentos().listarPixVencidos(agora, 1)).hasSize(1);
         assertThat(pagamentos().listarPixVencidos(T0, 10)).isEmpty();
     }
+
+    @Test
+    void listaOsPixPendentesVencidosOuNaoPelaOrdemDoVencimento() {
+        Pagamento primeiro = pix(pedido(), T0, "tx-1");
+        Pagamento segundo = pix(pedido(), T0.plusSeconds(3600), "tx-2");
+        Pagamento pago = pix(pedido(), T0, "tx-3");
+        pago.aprovar(T0.plusSeconds(10));
+        Pagamento cartaoPendente = cartao(pedido(), T0, "tx-4");
+        for (Pagamento p : new Pagamento[]{segundo, pago, primeiro, cartaoPendente}) {
+            pagamentos().salvar(p);
+        }
+
+        assertThat(pagamentos().listarPixPendentes(10)).extracting(Pagamento::id)
+                .containsExactly(primeiro.id(), segundo.id());
+        assertThat(pagamentos().listarPixPendentes(1)).extracting(Pagamento::id).containsExactly(primeiro.id());
+    }
 }

@@ -1,8 +1,10 @@
 package com.ruandiego.mini.pagamento.application.port.out;
 
 import com.ruandiego.mini.kernel.Dinheiro;
+import com.ruandiego.mini.pagamento.application.port.in.ProcessarEventoDoGatewayUseCase.Evento;
 
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * Port de saída do gateway de pagamento (a operadora). Hoje o adapter é fake (GatewayFakeAdapter); trocar
@@ -29,4 +31,12 @@ public interface GatewayPagamento {
     CobrancaPix gerarPix(Dinheiro valor, Instant expiraEm, String chave);
 
     void estornar(String transacaoId);
+
+    /**
+     * Pergunta à operadora em que pé está a transação.
+     *
+     * @return o evento correspondente, ou vazio se ela ainda está pendente ou em análise
+     * @throws com.ruandiego.mini.pagamento.application.ServicoIndisponivelException se o gateway não respondeu
+     */
+    Optional<Evento> consultarEvento(String transacaoId);
 }
